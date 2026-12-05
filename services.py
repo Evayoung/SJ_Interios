@@ -3,35 +3,20 @@
 from __future__ import annotations
 
 import logging
+import hashlib
+import json
+from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 try:
-    from . import content
-    from .content import (
-        CATEGORIES,
-        HERO_SLIDES,
-        PRODUCTS,
-        SOCIALS,
-        VALUE_POINTS,
-        WHOLESALE_BENEFITS,
-    )
-    from .supabase_client import get_public_client, has_supabase
+    from .supabase_client import get_public_client, get_service_client, has_service_key
 except ImportError:
-    import content
-    from content import (
-        CATEGORIES,
-        HERO_SLIDES,
-        PRODUCTS,
-        SOCIALS,
-        VALUE_POINTS,
-        WHOLESALE_BENEFITS,
-    )
-    from supabase_client import get_public_client, has_supabase
+    from supabase_client import get_public_client, get_service_client, has_service_key
 
 try:
     from cachetools import TTLCache, cached
-    _brand_config_cache = TTLCache(maxsize=1, ttl=300)
+    _brand_config_cache = TTLCache(maxsize=1, ttl=5)
 except ImportError:
     def cached(cache):
         def decorator(fn):
@@ -40,6 +25,16 @@ except ImportError:
     _brand_config_cache = {}
 
 logger = logging.getLogger(__name__)
+T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class DataResult(Generic[T]):
+    """Data plus an explicit status so errors never masquerade as empty content."""
+
+    data: T
+    ok: bool
+    error: str = ""
 
 
 def _value(item: Any, key: str, fallback: Any = None) -> Any:
@@ -54,91 +49,118 @@ def _normalize_rows(rows: list[Any]) -> list[dict[str, Any]]:
     return [row if isinstance(row, dict) else dict(row) for row in rows]
 
 
-def _fetch_table(table: str, transform: Any | None = None) -> list[Any]:
+def _value_list(value: Any) -> list[Any]:
+    """Normalize editable JSON content into a list without inventing defaults."""
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        return [value]
+    return []
+
+
+def _fetch_table_result(table: str, transform: Any | None = None) -> DataResult[list[Any]]:
     public_client = get_public_client()
     if not public_client:
-        return []
+        return DataResult([], False, "Public database access is not configured.")
 
     try:
         result = public_client.table(table).select("*").execute()
     except Exception as exc:
         logger.warning("Supabase table fetch failed for %s: %s", table, exc)
-        return []
+        return DataResult([], False, f"Could not load {table}.")
 
     if getattr(result, "error", None):
         logger.warning("Supabase table fetch error for %s: %s", table, result.error)
-        return []
+        return DataResult([], False, f"Could not load {table}.")
 
     data = _normalize_rows(getattr(result, "data", []))
     if transform:
-        return [transform(item) for item in data]
-    return data
+        data = [transform(item) for item in data]
+    return DataResult(data, True)
+
+
+def _fetch_table(table: str, transform: Any | None = None) -> list[Any]:
+    return _fetch_table_result(table, transform).data
 
 
 @cached(cache=_brand_config_cache)
+def get_brand_config_result() -> DataResult[dict[str, Any]]:
+    rows = _fetch_table_result("brand_config")
+    if not rows.ok:
+        return DataResult({}, False, rows.error)
+    config = {row["key"]: row.get("value") for row in rows.data if row.get("key")}
+    return DataResult(config, True)
+
+
 def get_brand_config() -> dict[str, Any]:
-    fallback = {
-        "business_name": content.BUSINESS_NAME,
-        "business_subtitle": content.BUSINESS_SUBTITLE,
-        "tagline": content.TAGLINE,
-        "hero_slides": [
-            {"image": slide.image, "alt": slide.alt} for slide in HERO_SLIDES
-        ],
-        "socials": SOCIALS,
-        "value_points": VALUE_POINTS,
-        "wholesale_benefits": WHOLESALE_BENEFITS,
-        "testimonials": content.TESTIMONIALS,
-        "transformations": content.TRANSFORMATIONS,
-        "whatsapp_number": content.WHATSAPP_NUMBER,
-        "phone_numbers": content.PHONE_NUMBERS,
-        "address": content.ADDRESS,
-    }
+    return get_brand_config_result().data
 
-    if not has_supabase():
-        return fallback
 
-    rows = _fetch_table("brand_config")
-    if not rows:
-        return fallback
+def get_categories_result() -> DataResult[list[dict[str, Any]]]:
+    result = _fetch_table_result("categories")
+    data = [row for row in result.data if row.get("is_active") is True]
+    data.sort(key=lambda row: (row.get("sort_order") or 0, row.get("label") or ""))
+    return DataResult(data, result.ok, result.error)
 
-    config: dict[str, Any] = fallback.copy()
-    for row in rows:
-        key = row.get("key")
-        if not key:
-            continue
-        config[key] = row.get("value", config.get(key))
-    return config
+
+def get_products_result(
+    category_slug: str | None = None,
+    featured_only: bool = False,
+) -> DataResult[list[dict[str, Any]]]:
+    result = _fetch_table_result("products")
+    data = [row for row in result.data if row.get("is_active") is True]
+    if category_slug and category_slug != "all":
+        data = [row for row in data if row.get("category_slug") == category_slug]
+    if featured_only:
+        data = [row for row in data if row.get("is_featured") is True]
+    data.sort(key=lambda row: (row.get("sort_order") or 0, row.get("name") or ""))
+    return DataResult(data, result.ok, result.error)
+
+
+def get_services_result() -> DataResult[list[dict[str, Any]]]:
+    result = _fetch_table_result("services")
+    data = [row for row in result.data if row.get("is_active") is True]
+    data.sort(key=lambda row: (row.get("sort_order") or 0, row.get("title") or ""))
+    return DataResult(data, result.ok, result.error)
 
 
 def get_testimonials() -> list[dict[str, Any]]:
-    """Return dynamic testimonials from approved client_feedback, brand_config, or fallback."""
-    live_reviews = []
-    if has_supabase():
-        try:
-            client = get_service_client()
-            if client:
-                res = client.table("client_feedback").select("*").eq("kind", "review").eq("is_published", True).order("created_at", desc=True).execute()
-                rows = getattr(res, "data", [])
-                for r in rows:
-                    live_reviews.append({
-                        "name": r.get("customer_name") or "Valued Client",
-                        "role": f"{r.get('location_tag', 'Ilorin')} · {r.get('project_category', 'Interior Furnishing')}",
-                        "text": r.get("message", ""),
-                    })
-        except Exception:
-            pass
+    """Return curated testimonials plus customer reviews approved in the admin."""
+    result = get_brand_config_result()
+    curated = _value_list(result.data.get("testimonials")) if result.ok else []
+    approved: list[dict[str, Any]] = []
+    if has_service_key():
+        client = get_service_client()
+        if client:
+            try:
+                rows = client.table("client_feedback").select(
+                    "customer_name,location_tag,project_category,message,rating"
+                ).eq("kind", "review").eq("is_published", True).order(
+                    "created_at", desc=True
+                ).limit(20).execute()
+                approved = [{
+                    "name": row.get("customer_name") or "Valued Client",
+                    "role": " · ".join(value for value in (
+                        row.get("location_tag"), row.get("project_category")
+                    ) if value),
+                    "text": row.get("message", ""),
+                    "rating": row.get("rating", 5),
+                } for row in (getattr(rows, "data", []) or [])]
+            except Exception as exc:
+                logger.warning("Approved customer reviews could not be loaded: %s", exc)
 
-    if live_reviews:
-        return live_reviews
-
-    cfg = get_brand_config()
-    return cfg.get("testimonials") or content.TESTIMONIALS
+    existing_text = {
+        str(item.get("text") or item.get("message") or "").strip().casefold()
+        for item in curated if isinstance(item, dict)
+    }
+    approved = [item for item in approved if item["text"].strip().casefold() not in existing_text]
+    return approved + curated
 
 
 def insert_client_feedback(data: dict[str, Any]) -> dict[str, Any]:
     """Record customer review or service complaint from public storefront."""
     import uuid, time
-    fb_id = f"fb-2026-{uuid.uuid4().hex[:6]}"
+    fb_id = f"fb-{uuid.uuid4()}"
     now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     kind = str(data.get("kind") or "review").lower()
     is_rev = kind == "review"
@@ -161,113 +183,54 @@ def insert_client_feedback(data: dict[str, Any]) -> dict[str, Any]:
         "is_published": False,
         "assigned_to": "",
         "resolution_notes": "",
-        "resolved_at": "",
+        "resolved_at": None,
     }
 
-    if has_supabase():
-        try:
-            client = get_service_client()
-            if client:
-                client.table("client_feedback").insert(entry).execute()
-        except Exception:
-            pass
-
-    return entry
+    if not has_service_key():
+        raise RuntimeError("Feedback storage is not configured.")
+    client = get_service_client()
+    if not client:
+        raise RuntimeError("Feedback storage is unavailable.")
+    try:
+        result = client.table("client_feedback").insert(entry).execute()
+        rows = getattr(result, "data", [])
+        if not rows:
+            raise RuntimeError("Feedback was not saved.")
+        return rows[0]
+    except Exception as exc:
+        logger.warning("Failed to save client feedback: %s", exc)
+        raise RuntimeError("Feedback could not be saved. Please try again later.") from exc
 
 
 def get_transformations() -> list[dict[str, Any]]:
-    """Return dynamic before/after transformations from brand_config or fallback."""
-    cfg = get_brand_config()
-    return cfg.get("transformations") or content.TRANSFORMATIONS
+    result = get_brand_config_result()
+    return _value_list(result.data.get("transformations")) if result.ok else []
 
 
 def get_lookbook_items() -> list[dict[str, Any]]:
-    """Return dynamic lookbook items or fallback."""
-    cfg = get_brand_config()
-    return cfg.get("lookbook_items") or [
-        {"image": slide.image, "alt": slide.alt} for slide in HERO_SLIDES
-    ]
+    result = get_brand_config_result()
+    return _value_list(result.data.get("lookbook_items")) if result.ok else []
 
 
 def get_whatsapp_number() -> str:
-    """Return active WhatsApp number from brand_config, env, or fallback."""
-    try:
-        cfg = get_brand_config()
-        num = str(cfg.get("whatsapp_number") or "").strip()
-        if num:
-            return num.replace("+", "").replace(" ", "").replace("-", "")
-    except Exception:
-        pass
-    import os
-    return os.getenv("WHATSAPP_NUMBER", content.WHATSAPP_NUMBER).replace("+", "").replace(" ", "").replace("-", "")
+    value = str(get_brand_config().get("whatsapp_number") or "")
+    return "".join(character for character in value if character.isdigit())
 
 
-
-def get_categories() -> list[Any]:
-    categories = _fetch_table("categories")
-    if categories:
-        return categories
-    return CATEGORIES
+def get_categories() -> list[dict[str, Any]]:
+    return get_categories_result().data
 
 
-def get_products(category_slug: str | None = None, featured_only: bool = False) -> list[Any]:
-    products = _fetch_table("products")
-    if products:
-        if category_slug and category_slug != "all":
-            products = [item for item in products if item.get("category_slug") == category_slug]
-        if featured_only:
-            products = [item for item in products if item.get("is_featured")]
-        return products
-
-    if category_slug and category_slug != "all":
-        return [product for product in PRODUCTS if product.category == category_slug]
-    return PRODUCTS
+def get_products(category_slug: str | None = None, featured_only: bool = False) -> list[dict[str, Any]]:
+    return get_products_result(category_slug, featured_only).data
 
 
-def get_featured_products(limit: int = 6) -> list[Any]:
-    products = get_products(featured_only=True)
-    if not products:
-        return PRODUCTS[:limit]
-    return products[:limit]
+def get_featured_products(limit: int = 6) -> list[dict[str, Any]]:
+    return get_products_result(featured_only=True).data[:limit]
 
 
 def get_services() -> list[dict[str, Any]]:
-    services = _fetch_table("services")
-    if services:
-        return services
-
-    return [
-        {
-            "title": "Curtain and Blind Styling",
-            "slug": "curtain-blind-styling",
-            "summary": "Custom curtain and window blind recommendations for every room.",
-            "description": "We advise on the right fabrics, patterns, and fittings so your windows feel finished and elegant.",
-            "icon": "layout-sidebar-inset",
-            "image": "https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=1400&q=80",
-            "is_active": True,
-            "sort_order": 1,
-        },
-        {
-            "title": "Bedding and Linen Curation",
-            "slug": "bedding-linen-curation",
-            "summary": "Soft yet polished bed dressing solutions for homes and guest rooms.",
-            "description": "Choose duvet sets, sheet bundles, and accent pillows that work together across rooms.",
-            "icon": "stars",
-            "image": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1400&q=80",
-            "is_active": True,
-            "sort_order": 2,
-        },
-        {
-            "title": "Interior Decor Accessories",
-            "slug": "decor-accessories",
-            "summary": "From cushions to trays, accessories complete a room with layered personality.",
-            "description": "We help you choose finishing touches that add depth, texture, and warmth without clutter.",
-            "icon": "gem",
-            "image": "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=1400&q=80",
-            "is_active": True,
-            "sort_order": 3,
-        },
-    ]
+    return get_services_result().data
 
 
 def get_category_label(category_slug: str, categories: list[Any] | None = None) -> str:
@@ -374,19 +337,21 @@ def insert_whatsapp_click(product_id: str | None = None) -> None:
         logger.warning("Failed to log WhatsApp click: %s", exc)
 
 
-def get_order_by_number(order_number: str) -> dict[str, Any] | None:
-    """Look up an order by its order number (e.g. SJ-2026-0001)."""
-    from supabase_client import get_public_client, has_supabase
+def get_order_by_number(order_number: str, phone: str) -> dict[str, Any] | None:
+    """Look up minimal tracking data using order number and customer phone."""
+    from supabase_client import get_service_client, has_service_key
 
-    if not has_supabase():
+    if not has_service_key() or not order_number.strip() or not phone.strip():
         return None
 
-    client = get_public_client()
+    client = get_service_client()
     if not client:
         return None
 
     try:
-        result = client.table("orders").select("*").eq("order_number", order_number).execute()
+        result = client.table("orders").select("order_number,status").eq(
+            "order_number", order_number.strip()
+        ).eq("phone", phone.strip()).limit(1).execute()
         rows = getattr(result, "data", [])
         return rows[0] if rows else None
     except Exception as exc:
@@ -397,3 +362,27 @@ def get_order_by_number(order_number: str) -> dict[str, Any] | None:
 def clear_brand_config_cache() -> None:
     """Invalidate the brand_config cache so fresh data is fetched next call."""
     _brand_config_cache.clear()
+
+
+def get_public_content_version() -> str:
+    """Hash public source row identities and timestamps for lightweight polling."""
+    client = get_public_client()
+    if not client:
+        raise RuntimeError("Public database access is not configured.")
+    snapshot: dict[str, list[tuple[str, str]]] = {}
+    for table, columns, identity in (
+        ("brand_config", "key,updated_at", "key"),
+        ("categories", "id,slug,is_active,updated_at", "slug"),
+        ("products", "id,slug,is_active,updated_at", "slug"),
+        ("services", "id,slug,is_active,updated_at", "slug"),
+    ):
+        result = client.table(table).select(columns).execute()
+        if getattr(result, "error", None):
+            raise RuntimeError(f"Could not read {table} version.")
+        rows = _normalize_rows(getattr(result, "data", []))
+        snapshot[table] = sorted(
+            (str(row.get(identity) or row.get("id") or ""), str(row.get("updated_at") or ""))
+            for row in rows
+        )
+    payload = json.dumps(snapshot, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()

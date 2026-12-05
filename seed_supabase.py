@@ -1,220 +1,205 @@
-"""Seed the Supabase database with initial SJ Interiors data.
+"""Import the checked-in catalog into Supabase without overwriting owner edits.
 
-Usage:
-    python seed_supabase.py
+Run from sj_interiors after applying admin migrations 001, 002, and 003:
+    py seed_supabase.py                 # preview only
+    py seed_supabase.py --apply         # insert missing records
 
-Requires SUPABASE_URL and SUPABASE_SERVICE_KEY environment variables.
-Idempotent: skips rows whose slug/key already exists.
+The importer never deletes data. Existing rows are left unchanged. Fictional
+sample testimonials and unverified project stories are deliberately excluded.
 """
-
 from __future__ import annotations
 
-import os
+import argparse
+import base64
+import json
+import re
 import sys
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
-load_dotenv()
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
 
-# Add project root to path for content imports
-sys.path.insert(0, str(Path(__file__).parent))
-
-from content import (
-    CATEGORIES,
-    HERO_SLIDES,
-    PHONE_NUMBERS,
-    PRODUCTS,
-    SOCIALS,
-    VALUE_POINTS,
-    WHATSAPP_NUMBER,
-    WHOLESALE_BENEFITS,
-    BUSINESS_NAME,
-    BUSINESS_SUBTITLE,
-    TAGLINE,
-    SHORT_INTRO,
-    ADDRESS,
-    LOCATION_SHORT,
-)
+import content
 
 
-def _upsert_row(client, table: str, data: dict, conflict_col: str | None = None) -> bool:
-    """Insert a row, skipping if it already exists (by conflict column)."""
+def _slug(value: str) -> str:
+    value = value.lower().replace("&", " and ")
+    return re.sub(r"[^a-z0-9]+", "-", value).strip("-")
+
+
+def _price_amount(display_price: str) -> str:
+    raw = re.sub(r"[^0-9.]", "", display_price)
     try:
-        if conflict_col:
-            # Check if row exists first (simple idempotency)
-            existing = client.table(table).select(conflict_col).eq(conflict_col, data[conflict_col]).execute()
-            if existing.data:
-                return False
-        client.table(table).insert(data).execute()
-        return True
-    except Exception as exc:
-        print(f"  Warning: {table} insert failed for {data.get(conflict_col, '?')}: {exc}")
-        return False
+        amount = Decimal(raw)
+    except InvalidOperation as exc:
+        raise ValueError(f"Invalid catalog price: {display_price!r}") from exc
+    if amount < 0 or amount > Decimal("9999999999.99"):
+        raise ValueError(f"Catalog price is outside the supported range: {display_price!r}")
+    return f"{amount:.2f}"
 
 
-def seed_categories(client) -> None:
-    print("\nSeeding categories...")
-    for i, cat in enumerate(CATEGORIES):
-        data = {
-            "slug": cat.slug,
-            "label": cat.label,
-            "description": cat.description,
-            "icon": cat.icon,
-            "image_url": cat.image,
-            "sort_order": i,
+def _jwt_role(token: str) -> str | None:
+    try:
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        return json.loads(base64.urlsafe_b64decode(payload)).get("role")
+    except (IndexError, ValueError, json.JSONDecodeError, UnicodeDecodeError):
+        # Current-format Supabase secret keys are not JWTs; the API validates them.
+        return None
+
+
+def _rows() -> list[tuple[str, str, dict[str, Any]]]:
+    rows: list[tuple[str, str, dict[str, Any]]] = []
+    for position, category in enumerate(content.CATEGORIES, start=1):
+        rows.append(("categories", "slug", {
+            "slug": category.slug,
+            "label": category.label,
+            "description": category.description,
+            "icon": category.icon,
+            "image_url": category.image,
+            "sort_order": position,
             "is_active": True,
-        }
-        if _upsert_row(client, "categories", data, "slug"):
-            print(f"  + {cat.label}")
-        else:
-            print(f"  = {cat.label} (exists)")
+        }))
 
-
-def seed_products(client) -> None:
-    print("\nSeeding products...")
-    for prod in PRODUCTS:
-        data = {
-            "name": prod.name,
-            "slug": prod.name.lower().replace(" ", "-").replace("&", "and"),
-            "category_slug": prod.category,
-            "description": prod.description,
-            "price": prod.price,
-            "highlight": prod.highlight,
-            "image_url": prod.image,
+    for position, product in enumerate(content.PRODUCTS, start=1):
+        rows.append(("products", "slug", {
+            "name": product.name,
+            "slug": _slug(product.name),
+            "category_slug": product.category,
+            "description": product.description,
+            "price": product.price,
+            "price_amount": _price_amount(product.price),
+            "currency": "NGN",
+            "highlight": product.highlight,
+            "image_url": product.image,
             "images": [],
             "stock_status": "in_stock",
-            "is_featured": True,
+            "is_featured": position <= 6,
             "is_active": True,
-        }
-        if _upsert_row(client, "products", data, "slug"):
-            print(f"  + {prod.name}")
-        else:
-            print(f"  = {prod.name} (exists)")
+        }))
 
-
-def seed_services(client) -> None:
-    print("\nSeeding services...")
-    services = [
-        {
-            "title": "Full House Curtain Design",
-            "slug": "full-house-curtain-design",
-            "summary": "Complete curtain solutions for every room in your home.",
-            "description": "From consultation to installation, we design and supply curtains that transform your entire house. We handle measurements, fabric selection, and styling for bedrooms, living rooms, dining areas, and more.",
-            "icon": "layout-sidebar-inset",
-            "image_url": HERO_SLIDES[1].image,
-            "sort_order": 1,
-        },
-        {
-            "title": "Complete Interior Decoration",
-            "slug": "complete-interior-decoration",
-            "summary": "End-to-end interior styling for homes and commercial spaces.",
-            "description": "Our team helps you create a cohesive look across your space — from curtains and blinds to bedding, pillows, and decorative accessories. We handle the full design concept so you don't have to.",
-            "icon": "palette",
-            "image_url": HERO_SLIDES[3].image,
-            "sort_order": 2,
-        },
-        {
-            "title": "Furniture Supply",
-            "slug": "furniture-supply",
-            "summary": "Quality mattresses, beds, chairs, vases, and tables.",
-            "description": "We supply a curated selection of furniture including mattresses, bed frames, accent chairs, decorative vases, and tables. All pieces are selected for comfort, durability, and style.",
-            "icon": "armchair",
-            "image_url": HERO_SLIDES[0].image,
-            "sort_order": 3,
-        },
-        {
-            "title": "Interior Consultancy",
-            "slug": "interior-consultancy",
-            "summary": "Expert advice for your interior design projects.",
-            "description": "Not sure where to start? Our consultancy service provides professional guidance on color schemes, fabric choices, furniture placement, and overall room styling. Available for homes, offices, and hospitality spaces.",
-            "icon": "lightbulb",
-            "image_url": HERO_SLIDES[2].image,
-            "sort_order": 4,
-        },
-        {
-            "title": "Window Treatment Solutions",
-            "slug": "window-treatment-solutions",
-            "summary": "Blinds, shades, and curtains for every window type.",
-            "description": "We specialize in window treatments including venetian blinds, roller blinds, sheer curtains, blackout curtains, and custom solutions. Perfect for homes, offices, and hotels.",
-            "icon": "window",
-            "image_url": CATEGORIES[4].image if len(CATEGORIES) > 4 else HERO_SLIDES[1].image,
-            "sort_order": 5,
-        },
-        {
-            "title": "Home Styling & Accessories",
-            "slug": "home-styling-accessories",
-            "summary": "Finishing touches that complete your interior look.",
-            "description": "From throw pillows and decorative trays to mirrors and accent pieces, we help you find the perfect accessories to finish your rooms. Small details make a big difference.",
-            "icon": "gem",
-            "image_url": CATEGORIES[5].image if len(CATEGORIES) > 5 else HERO_SLIDES[3].image,
-            "sort_order": 6,
-        },
-    ]
-
-    for svc in services:
-        data = {
-            **svc,
+    for position, service in enumerate(content.SERVICE_CATEGORIES, start=1):
+        rows.append(("services", "slug", {
+            "title": service.title,
+            "slug": service.id,
+            "summary": service.summary,
+            "description": service.summary,
+            "icon": service.icon,
+            "image_url": service.image,
+            "items": service.items,
+            "intake_config": {},
+            "sort_order": position,
             "is_active": True,
-        }
-        if _upsert_row(client, "services", data, "slug"):
-            print(f"  + {svc['title']}")
-        else:
-            print(f"  = {svc['title']} (exists)")
+        }))
 
-
-def seed_brand_config(client) -> None:
-    print("\nSeeding brand_config...")
-    configs = [
-        ("business_name", BUSINESS_NAME),
-        ("business_subtitle", BUSINESS_SUBTITLE),
-        ("tagline", TAGLINE),
-        ("short_intro", SHORT_INTRO),
-        ("whatsapp_number", WHATSAPP_NUMBER),
-        ("phone_numbers", PHONE_NUMBERS),
-        ("address", ADDRESS),
-        ("location_short", LOCATION_SHORT),
-        ("hero_slides", [{"image": s.image, "alt": s.alt} for s in HERO_SLIDES]),
-        ("socials", SOCIALS),
-        ("value_points", [{"title": t, "copy": c} for t, c in VALUE_POINTS]),
-        ("wholesale_benefits", WHOLESALE_BENEFITS),
-        ("testimonials", content.TESTIMONIALS),
-        ("transformations", content.TRANSFORMATIONS),
+    settings = [
+        ("business_name", content.BUSINESS_NAME),
+        ("business_subtitle", content.BUSINESS_SUBTITLE),
+        ("tagline", content.TAGLINE),
+        ("short_intro", content.SHORT_INTRO),
+        ("whatsapp_number", content.WHATSAPP_NUMBER),
+        ("phone_numbers", content.PHONE_NUMBERS),
+        ("address", content.ADDRESS),
+        ("location_short", content.LOCATION_SHORT),
+        ("hero_slides", [{"image": item.image, "alt": item.alt} for item in content.HERO_SLIDES]),
+        ("lookbook_items", [
+            {"image": "https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=1400&q=80", "alt": "Styled sitting room with curtains and decor accents"},
+            {"image": "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=900&q=80", "alt": "Decorative throw pillows on a modern sofa"},
+        ]),
+        ("about_subtitle", "Handcrafted drapery, custom bedding sets, and curated soft furnishings designed for modern Nigerian homes and hospitality spaces."),
+        ("about_copy", "SJ Interiors brings together curtains, window blinds, bedsheets, duvets, pillows, throw pillows, and accessories that help every room feel softer, cleaner, and more refined."),
+        ("about_support", "Whether you are refreshing a single room or sourcing for a larger project, the focus stays on practical comfort, stylish presentation, and dependable service."),
+        ("socials", content.SOCIALS),
+        ("value_points", [{"title": title, "copy": copy} for title, copy in content.VALUE_POINTS]),
+        ("wholesale_benefits", content.WHOLESALE_BENEFITS),
     ]
-
-    for key, value in configs:
-        data = {"key": key, "value": value}
-        if _upsert_row(client, "brand_config", data, "key"):
-            print(f"  + {key}")
-        else:
-            print(f"  = {key} (exists)")
+    rows.extend(("brand_config", "key", {"key": key, "value": value}) for key, value in settings)
+    return rows
 
 
+def _exists(client: Any, table: str, key: str, value: str) -> bool:
+    response = client.table(table).select(key).eq(key, value).limit(1).execute()
+    return bool(getattr(response, "data", []) or [])
 
-def main() -> None:
-    supabase_url = os.getenv("SUPABASE_URL")
-    service_key = os.getenv("SUPABASE_SERVICE_KEY")
 
-    if not supabase_url or not service_key:
-        print("ERROR: Set SUPABASE_URL and SUPABASE_SERVICE_KEY in .env first.")
-        sys.exit(1)
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apply", action="store_true", help="write missing rows to Supabase")
+    parser.add_argument(
+        "--env-file",
+        default=".env",
+        help="environment file relative to sj_interiors (default: .env)",
+    )
+    args = parser.parse_args()
 
+    env_file = Path(args.env_file)
+    if not env_file.is_absolute():
+        env_file = ROOT / env_file
+    if not env_file.is_file():
+        print(f"Environment file not found: {env_file}", file=sys.stderr)
+        return 1
+    load_dotenv(env_file, override=True)
+
+    from supabase_client import SUPABASE_SERVICE_KEY, SUPABASE_URL
+
+    if not SUPABASE_URL or not SUPABASE_SERVICE_KEY:
+        print("SUPABASE_URL and SUPABASE_SERVICE_KEY must be set in sj_interiors/.env", file=sys.stderr)
+        return 1
+    role = _jwt_role(SUPABASE_SERVICE_KEY)
+    if role == "anon":
+        print("SUPABASE_SERVICE_KEY is an anon/publishable key; the importer requires a server secret.", file=sys.stderr)
+        return 1
+    if role and role != "service_role":
+        print(f"SUPABASE_SERVICE_KEY has role {role!r}; the importer requires a service role.", file=sys.stderr)
+        return 1
     try:
         from supabase import create_client
-    except ImportError:
-        print("ERROR: Install supabase-py first: pip install supabase-py>=2.0")
-        sys.exit(1)
+        client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+        # This gives a direct, clear signal that migration 003 has been applied.
+        client.table("products").select("price_amount").limit(1).execute()
+    except Exception as exc:
+        print(f"Supabase connection/schema check failed: {exc}", file=sys.stderr)
+        print("Confirm the service key and apply migration 003 before importing.", file=sys.stderr)
+        return 1
 
-    print(f"Connecting to Supabase...")
-    client = create_client(supabase_url, service_key)
+    plan = _rows()
+    counts: dict[str, int] = {}
+    errors = 0
+    for table, key, row in plan:
+        counts[table] = counts.get(table, 0) + 1
+        identity = str(row[key])
+        try:
+            if _exists(client, table, key, identity):
+                print(f"SKIP {table}.{identity} (already exists; owner data preserved)")
+                continue
+            if not args.apply:
+                print(f"ADD  {table}.{identity}")
+                continue
+            result = client.table(table).insert(row).execute()
+            if not getattr(result, "data", []):
+                raise RuntimeError("Supabase returned no inserted row")
+            print(f"ADD  {table}.{identity}")
+        except Exception as exc:
+            # A unique conflict can occur if an owner inserts concurrently.
+            try:
+                if _exists(client, table, key, identity):
+                    print(f"SKIP {table}.{identity} (created concurrently; owner data preserved)")
+                    continue
+            except Exception:
+                pass
+            errors += 1
+            print(f"ERROR {table}.{identity}: {exc}", file=sys.stderr)
 
-    seed_categories(client)
-    seed_products(client)
-    seed_services(client)
-    seed_brand_config(client)
-
-    print("\nSeed complete!")
+    action = "Import" if args.apply else "Dry run"
+    print(f"{action}: {len(plan)} records across {', '.join(f'{t}={n}' for t, n in counts.items())}; errors={errors}")
+    if not args.apply:
+        print("No data was written. Rerun with --apply to insert missing catalog and brand rows.")
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

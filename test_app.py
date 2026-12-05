@@ -128,26 +128,24 @@ def test_shop_product_modal_endpoint() -> None:
 
 def test_shop_results_sort_and_search() -> None:
     """Shop results endpoint should filter, search, and sort."""
-    response = client.get("/shop/results?category=bedding&sort=price_asc&q=bedsheet")
+    response = client.get("/shop/results?category=bedsheets&sort=price_asc&q=bedsheet")
     assert response.status_code == 200
     html = response.text
     assert "Bedsheet" in html
 
 
-def test_home_page_renders_transformations_and_testimonials() -> None:
-    """Home page should include space transformations and client reviews."""
+def test_home_page_renders_data_driven_storefront_shell() -> None:
+    """Home page renders its storefront shell without requiring sample stories."""
     response = client.get("/")
     assert response.status_code == 200
     html = response.text
-    assert "Space Transformations" in html
-    assert "Client Love" in html
     assert "quoteBagOffcanvas" in html
     assert "quickViewModal" in html
 
 
 def test_order_lookup_empty_state() -> None:
     """Order lookup with invalid number should show not found."""
-    response = client.get("/order-lookup/result?order_number=SJ-0000-9999")
+    response = client.get("/order-lookup/result?order_number=SJ-0000-9999&phone=08000000000")
     html = response.text
     assert response.status_code == 200
     assert "not found" in html.lower() or "No order found" in html

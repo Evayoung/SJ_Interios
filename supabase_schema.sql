@@ -76,6 +76,8 @@ create table if not exists products (
     category_slug text references categories(slug) on update cascade on delete set null,
     description text,
     price text,
+    price_amount numeric(12,2) check (price_amount is null or price_amount >= 0),
+    currency text not null default 'NGN' check (currency ~ '^[A-Z]{3}$'),
     highlight text,
     image_url text,
     images jsonb default '[]'::jsonb,
@@ -96,6 +98,8 @@ create table if not exists services (
     icon text,
     image_url text,
     sort_order int default 0,
+    items jsonb not null default '[]'::jsonb,
+    intake_config jsonb not null default '{}'::jsonb,
     is_active boolean default true,
     created_at timestamptz default now(),
     updated_at timestamptz default now()
@@ -204,7 +208,11 @@ create index if not exists idx_products_category on products(category_slug);
 create index if not exists idx_products_slug on products(slug);
 create index if not exists idx_products_featured on products(is_featured) where is_active = true;
 create index if not exists idx_products_active on products(is_active);
+create index if not exists idx_products_price_amount on products(price_amount) where is_active = true;
+create index if not exists idx_categories_active_sort on categories(sort_order, slug) where is_active = true;
+create index if not exists idx_products_active_sort on products(is_featured desc, name) where is_active = true;
 create index if not exists idx_services_active on services(is_active) where is_active = true;
+create index if not exists idx_services_active_sort on services(sort_order, slug) where is_active = true;
 create index if not exists idx_inquiries_status on inquiries(status);
 create index if not exists idx_orders_number on orders(order_number);
 create index if not exists idx_orders_status on orders(status);
@@ -228,18 +236,48 @@ alter table documents enable row level security;
 alter table document_items enable row level security;
 alter table admin_users enable row level security;
 
--- Public Read Policies (Anonymous website visitors)
-create policy "Public read brand_config" on brand_config for select using (true);
-create policy "Public read categories" on categories for select using (is_active = true);
-create policy "Public read products" on products for select using (is_active = true);
-create policy "Public read services" on services for select using (is_active = true);
-create policy "Public read orders" on orders for select using (true);
-create policy "Public read documents" on documents for select using (true);
-create policy "Public read document_items" on document_items for select using (true);
+-- Public reads expose only owner-managed presentation fields and active catalog rows.
+alter table brand_config enable row level security;
+alter table categories enable row level security;
+alter table products enable row level security;
+alter table services enable row level security;
+alter table inquiries enable row level security;
+alter table orders enable row level security;
+alter table documents enable row level security;
+alter table document_items enable row level security;
+alter table admin_users enable row level security;
 
--- Anonymous Insert / Update (Contact forms, leads, and document portal comments/payments)
-create policy "Public insert inquiries" on inquiries for insert with check (true);
-create policy "Public update documents" on documents for update using (true);
+drop policy if exists "Public read brand_config" on brand_config;
+drop policy if exists "Public read categories" on categories;
+drop policy if exists "Public read products" on products;
+drop policy if exists "Public read services" on services;
+drop policy if exists "Public read orders" on orders;
+drop policy if exists "Public read documents" on documents;
+drop policy if exists "Public read document_items" on document_items;
+
+create policy "Public read storefront brand content" on brand_config for select to anon, authenticated
+    using (key in (
+        'business_name', 'business_subtitle', 'tagline', 'short_intro',
+        'whatsapp_number', 'phone_numbers', 'address', 'location_short',
+        'hero_slides', 'hero_badge', 'hero_title', 'hero_note', 'hero_stats',
+        'hero_eyebrow', 'hero_chips', 'categories_eyebrow', 'categories_title',
+        'categories_copy', 'socials', 'value_points', 'wholesale_benefits',
+        'testimonials', 'transformations', 'lookbook_items', 'about_title',
+        'about_copy', 'about_subtitle', 'about_support', 'about_image_url',
+        'about_image_alt', 'contact_title', 'contact_copy', 'contact_image_url',
+        'contact_image_alt', 'contact_support_title', 'contact_support_items',
+        'contact_form_eyebrow', 'contact_form_title', 'contact_form_copy'
+    ));
+create policy "Public read active categories" on categories for select to anon, authenticated using (is_active is true);
+create policy "Public read active products" on products for select to anon, authenticated using (is_active is true);
+create policy "Public read active services" on services for select to anon, authenticated using (is_active is true);
+
+revoke all on orders, documents, document_items, admin_users from anon, authenticated;
+revoke insert, update, delete on brand_config, categories, products, services, inquiries from anon, authenticated;
+
+-- No anonymous read/update policies are created for orders, documents,
+-- document_items, or admin_users. Public document actions go through the
+-- server-side portal endpoints, which validate an access token.
 
 -- Service Role Full Access (Admin backend operations)
 create policy "Service full brand_config" on brand_config for all using (auth.role() = 'service_role');

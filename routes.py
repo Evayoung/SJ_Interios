@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import time
+from collections import defaultdict, deque
+
 from typing import Any
 
 from fasthtml.common import *
@@ -13,8 +16,20 @@ from faststrap import Badge, Button, Card, Col, Container, Icon, Row
 import re
 from urllib.parse import quote
 
+_ORDER_LOOKUP_ATTEMPTS: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _order_lookup_limited(client_key: str) -> bool:
+    now = time.time()
+    attempts = _ORDER_LOOKUP_ATTEMPTS[client_key]
+    while attempts and now - attempts[0] > 15 * 60:
+        attempts.popleft()
+    if len(attempts) >= 10:
+        return True
+    attempts.append(now)
+    return False
+
 try:
-    from . import content
     from .components import (
         before_after_section,
         contact_form,
@@ -41,17 +56,22 @@ try:
         whatsapp_url,
         wholesale_cta_section,
     )
-    from .content import ADDRESS, BUSINESS_NAME, PHONE_NUMBERS, PHONE_NUMBER, TESTIMONIALS, TRANSFORMATIONS
     from .services import (
         get_brand_config,
+        get_brand_config_result,
         get_categories,
+        get_categories_result,
         get_category_label,
         get_category_slugs,
         get_featured_products,
         get_lookbook_items,
         get_order_by_number,
         get_products,
+        get_products_result,
+        get_public_content_version,
         get_services,
+        get_services_result,
+        get_whatsapp_number,
         get_testimonials,
         get_transformations,
         insert_client_feedback,
@@ -59,7 +79,6 @@ try:
         insert_whatsapp_click,
     )
 except Exception:
-    import content
     from components import (
         before_after_section,
         contact_form,
@@ -86,17 +105,22 @@ except Exception:
         whatsapp_url,
         wholesale_cta_section,
     )
-    from content import ADDRESS, BUSINESS_NAME, PHONE_NUMBERS, PHONE_NUMBER, TESTIMONIALS, TRANSFORMATIONS
     from services import (
         get_brand_config,
+        get_brand_config_result,
         get_categories,
+        get_categories_result,
         get_category_label,
         get_category_slugs,
         get_featured_products,
         get_lookbook_items,
         get_order_by_number,
         get_products,
+        get_products_result,
+        get_public_content_version,
         get_services,
+        get_services_result,
+        get_whatsapp_number,
         get_testimonials,
         get_transformations,
         insert_client_feedback,
@@ -128,18 +152,24 @@ def _validate_contact_form(name: str, phone: str, email: str, message: str) -> l
 
 def home_page() -> tuple[Any, ...]:
     """Landing page content with dynamic data."""
-    brand = get_brand_config()
-    hero_slides = brand.get("hero_slides", [])
-    featured_products = get_featured_products()
+    brand_result = get_brand_config_result()
+    category_result = get_categories_result()
+    product_result = get_products_result(featured_only=True)
+    brand = brand_result.data
+    copy = brand.get("storefront_copy") or {}
+    copy = copy if isinstance(copy, dict) else {}
+    hero_slides = brand.get("hero_slides", []) if brand_result.ok else []
+    featured_products = product_result.data[:6]
     transformations = get_transformations()
     testimonials = get_testimonials()
     return (
         hero_section(brand=brand, hero_slides=hero_slides),
-        featured_categories_section(get_categories()),
-        home_preview_section(featured_products),
-        lookbook_section(),
-        before_after_section(transformations=transformations),
-        testimonials_section(testimonials=testimonials),
+        empty_state("Store details unavailable", "We could not load current store information. Please try again soon.") if not brand_result.ok else Div(),
+        featured_categories_section(category_result.data) if category_result.ok else empty_state("Categories unavailable", "We could not load the current collections. Please try again soon."),
+        product_grid(featured_products, unavailable=not product_result.ok),
+        lookbook_section(brand=brand),
+        before_after_section(transformations=transformations, brand=brand),
+        testimonials_section(testimonials=testimonials, brand=brand),
         wholesale_cta_section(brand=brand),
     )
 
@@ -147,9 +177,15 @@ def home_page() -> tuple[Any, ...]:
 
 def shop_page(category: str = "all", sort: str = "featured", q: str = "") -> tuple[Any, ...]:
     """Shop page content with category filtering, search, and sorting."""
-    categories = get_categories()
+    category_result = get_categories_result()
+    product_result = get_products_result(category if category and category != "all" else None)
+    categories = category_result.data
+    brand_result = get_brand_config_result()
+    brand = brand_result.data
+    copy = brand.get("storefront_copy") or {}
+    copy = copy if isinstance(copy, dict) else {}
     active_category = category if category and category in get_category_slugs() else "all"
-    filtered_products = get_products(active_category)
+    filtered_products = product_result.data
 
     if q:
         q_lower = q.lower()
@@ -166,18 +202,18 @@ def shop_page(category: str = "all", sort: str = "featured", q: str = "") -> tup
 
     return (
         page_intro_banner(
-            "Shop Collections",
-            "Browse SJ Interiors collections for bedrooms, windows, and soft finishing touches.",
-            "From curtains and window blinds to bedsheets, duvets, pillows, and accessories, every item is easy to enquire about on WhatsApp.",
+            copy.get("shop_eyebrow", ""),
+            copy.get("shop_intro_title", ""),
+            copy.get("shop_intro_copy", ""),
         ),
         Div(
             Container(
                 Row(
                     Col(
                         section_intro(
-                            "Curated Storefront",
+                            copy.get("shop_filter_eyebrow", ""),
                             category_name,
-                            "Filter by category, search fabrics & bedding, and add items to your WhatsApp Quote Bag.",
+                            copy.get("shop_filter_copy", ""),
                             align="start",
                         ),
                         lg=7,
@@ -185,10 +221,10 @@ def shop_page(category: str = "all", sort: str = "featured", q: str = "") -> tup
                     ),
                     Col(
                         Card(
-                            Badge("Multi-Item Quote Bag", variant="warning", cls="mb-2"),
-                            H3("Build your order in 1-click.", cls="value-title"),
+                            Badge(copy.get("shop_quote_badge", ""), variant="warning", cls="mb-2"),
+                            H3(copy.get("shop_quote_title", ""), cls="value-title"),
                             P(
-                                "Add multiple items to your Quote Bag and dispatch the complete list directly to WhatsApp in a single structured message.",
+                                copy.get("shop_quote_copy", ""),
                                 cls="value-copy",
                             ),
                             cls="value-card border-0 h-100",
@@ -200,19 +236,28 @@ def shop_page(category: str = "all", sort: str = "featured", q: str = "") -> tup
                     ),
                     cls="align-items-center g-4", cols=1, cols_md=2,
                 ),
-                Div(shop_search_and_sort_bar(active_category=active_category, active_sort=sort, query=q, categories=categories), cls="mt-4"),
-                Div(product_grid(filtered_products), id="product-results-container", cls="mt-4"),
+                Div(shop_search_and_sort_bar(active_category=active_category, active_sort=sort, query=q, categories=categories), cls="mt-4") if category_result.ok else Div(),
+                Div(product_grid(filtered_products, categories=categories, unavailable=not product_result.ok), id="product-results-container", cls="mt-4"),
             ),
             cls="content-section",
         ),
-        testimonials_section(),
-        wholesale_cta_section(),
+        testimonials_section(brand=brand),
+        wholesale_cta_section(brand=brand),
     )
 
 
 def about_page() -> tuple[Any, ...]:
     """About page content."""
-    brand = get_brand_config()
+    brand_result = get_brand_config_result()
+    if not brand_result.ok:
+        return (page_intro_banner("About", "", ""), empty_state("About information unavailable", "We could not load the current store information. Please try again soon."))
+    brand = brand_result.data
+    copy = brand.get("storefront_copy") or {}
+    copy = copy if isinstance(copy, dict) else {}
+    story_copy = brand.get("about_copy") or ""
+    support_copy = brand.get("about_support") or ""
+    about_subtitle = brand.get("about_subtitle") or ""
+    value_points = brand.get("value_points") or []
     story_cards = [
         Card(
             H3(title, cls="value-title"),
@@ -220,16 +265,15 @@ def about_page() -> tuple[Any, ...]:
             cls="value-card border-0 h-100",
             body_cls="p-4",
         )
-        for title, copy in brand.get("value_points", content.VALUE_POINTS)
+        for item in value_points
+        for title, copy in [(item.get("title", ""), item.get("copy", "")) if isinstance(item, dict) else item]
+        if title and copy
     ]
     return (
         page_intro_banner(
             "About SJ Interiors",
-            "Redefining your space through simplicity, comfort, and style.",
-            brand.get(
-                "about_subtitle",
-                "Handcrafted drapery, custom bedding sets, and curated soft furnishings designed for modern Nigerian homes and hospitality spaces.",
-            ),
+            brand.get("about_title") or brand.get("tagline") or "",
+            about_subtitle,
         ),
         Div(
             Container(
@@ -237,24 +281,9 @@ def about_page() -> tuple[Any, ...]:
                     Col(
                         Card(
                             Badge("Our story", variant="light", cls="mb-3"),
-                            H2(
-                                "We help rooms feel finished, welcoming, and easy to love.",
-                                cls="section-title text-start",
-                            ),
-                            P(
-                                brand.get(
-                                    "about_copy",
-                                    "SJ Interiors brings together curtains, window blinds, bedsheets, duvets, pillows, throw pillows, and accessories that help every room feel softer, cleaner, and more refined.",
-                                ),
-                                cls="section-copy text-start mx-0",
-                            ),
-                            P(
-                                brand.get(
-                                    "about_support",
-                                    "Whether you are refreshing a single room or sourcing for a larger project, the focus stays on practical comfort, stylish presentation, and dependable service.",
-                                ),
-                                cls="section-copy text-start mx-0",
-                            ),
+                            H2(brand.get("business_subtitle") or "", cls="section-title text-start") if brand.get("business_subtitle") else Div(),
+                            P(story_copy, cls="section-copy text-start mx-0") if story_copy else Div(),
+                            P(support_copy, cls="section-copy text-start mx-0") if support_copy else Div(),
                             cls="story-card border-0",
                             body_cls="p-4 p-lg-5",
                         ),
@@ -262,12 +291,7 @@ def about_page() -> tuple[Any, ...]:
                         cols=12,
                     ),
                     Col(
-                        Img(
-                            src="https://images.unsplash.com/photo-1484101403633-562f891dc89a?auto=format&fit=crop&w=1400&q=80",
-                            alt="Elegant bedroom setup with premium bedding and decor",
-                            cls="about-image",
-                            loading="lazy",
-                        ),
+                        Img(src=brand["about_image_url"], alt=brand.get("about_image_alt") or "", cls="about-image", loading="lazy") if brand.get("about_image_url") else Div(),
                         lg=5,
                         cols=12,
                         cls="mt-4 mt-lg-0",
@@ -288,9 +312,9 @@ def about_page() -> tuple[Any, ...]:
                 Row(
                     Col(
                         section_intro(
-                            "How we serve",
-                            "Retail ease with wholesale readiness.",
-                            "We support one-room upgrades, home makeovers, apartment finishing, and larger supply requests with a simple ordering process.",
+                            "",
+                            copy.get("about_benefits_title", ""),
+                            copy.get("about_benefits_copy", ""),
                             align="start",
                         ),
                         lg=5,
@@ -304,11 +328,11 @@ def about_page() -> tuple[Any, ...]:
                                     Span(item),
                                     cls="cta-list-item",
                                 )
-                                for item in brand.get("wholesale_benefits", content.WHOLESALE_BENEFITS)
+                                for item in (brand.get("wholesale_benefits") or [])
                             ],
                             cls="value-card border-0 h-100",
                             body_cls="p-4 p-lg-5",
-                        ),
+                        ) if brand.get("wholesale_benefits") else Div(),
                         lg=7,
                         cols=12,
                         cls="mt-4 mt-lg-0",
@@ -317,14 +341,21 @@ def about_page() -> tuple[Any, ...]:
                 ),
             ),
             cls="content-section content-section-soft",
-        ),
+        ) if brand.get("wholesale_benefits") else Div(),
         wholesale_cta_section(),
     )
 
 
 def contact_page() -> tuple[Any, ...]:
     """Contact page content."""
-    brand = get_brand_config()
+    brand_result = get_brand_config_result()
+    if not brand_result.ok:
+        return (page_intro_banner("Contact", "", ""), empty_state("Contact information unavailable", "We could not load current store contact details. Please try again soon."))
+    brand = brand_result.data
+    socials = brand.get("socials") or []
+    phones = brand.get("phone_numbers") or []
+    if isinstance(phones, str):
+        phones = [item.strip() for item in phones.split(",") if item.strip()]
     social_cards = [
         Card(
             Div(
@@ -346,13 +377,13 @@ def contact_page() -> tuple[Any, ...]:
             cls="value-card border-0 h-100",
             body_cls="p-4",
         )
-        for item in brand.get("socials", content.SOCIALS)
+        for item in socials
     ]
     return (
         page_intro_banner(
             "Contact Us",
-            "Let's Bring Your Space to Life.",
-            "Reach SJ Interiors directly for enquiries, bespoke measurements, fabric consultations, and order updates.",
+            brand.get("contact_title") or "",
+            brand.get("contact_copy") or "",
         ),
         Div(
             Container(
@@ -360,16 +391,11 @@ def contact_page() -> tuple[Any, ...]:
                     Col(
                         Card(
                             Badge("WhatsApp first", variant="warning", cls="mb-3"),
-                            H2("Let us help you style your next order.", cls="section-title text-start"),
-                            P(
-                                "Send your product questions, preferred styles, and order requests directly on WhatsApp for a fast response.",
-                                cls="section-copy text-start mx-0",
-                            ),
                             Div(
                                 Button(
                                     "Chat on WhatsApp",
                                     href=whatsapp_url(
-                                        "Hello SJ Interiors, I want to make an inquiry about your bedding and decor collection."
+                                    f"Hello {brand.get('business_name') or 'the store'}, I would like to make an inquiry."
                                     ),
                                     target="_blank",
                                     rel="noreferrer",
@@ -386,17 +412,10 @@ def contact_page() -> tuple[Any, ...]:
                     ),
                     Col(
                         Card(
-                            Badge("Phone", variant="light", cls="mb-3"),
-                            H3(PHONE_NUMBERS[0], cls="value-title"),
-                            P(PHONE_NUMBERS[1], cls="value-copy mb-2"),
-                            P(
-                                ADDRESS,
-                                cls="value-copy",
-                            ),
-                            P(
-                                "Call or send a WhatsApp message for pricing, styling advice, bulk enquiries, and delivery information.",
-                                cls="value-copy mb-0",
-                            ),
+                            Badge("Phone", variant="light", cls="mb-3") if phones else Div(),
+                            *[P(number, cls="value-title" if index == 0 else "value-copy mb-2") for index, number in enumerate(phones)],
+                            P(brand.get("address") or "", cls="value-copy") if brand.get("address") else Div(),
+                            P(brand.get("location_short") or "", cls="value-copy mb-0") if brand.get("location_short") else Div(),
                             cls="value-card border-0 h-100",
                             body_cls="p-4 p-lg-5",
                         ),
@@ -406,16 +425,14 @@ def contact_page() -> tuple[Any, ...]:
                     ),
                     cls="align-items-stretch g-4", cols=1, cols_md=2,
                 ),
-                Row(*[Col(card, lg=4, cols=12, cls="mb-4") for card in social_cards], cls="g-4 mt-4"),
+                Row(*[Col(card, lg=4, cols=12, cls="mb-4") for card in social_cards], cls="g-4 mt-4") if social_cards else Div(),
                 Row(
                     Col(
                         Card(
                             Badge("Customer support", variant="light", cls="mb-3"),
-                            H3("What customers usually reach out for", cls="value-title"),
+                            H3(brand.get("contact_support_title") or "", cls="value-title") if brand.get("contact_support_title") else Div(),
                             Div(
-                                Div(Icon("check2-circle", cls="me-2"), Span("Curtains and window blind measurements"), cls="cta-list-item"),
-                                Div(Icon("check2-circle", cls="me-2"), Span("Bedsheet, duvet, and pillow set recommendations"), cls="cta-list-item"),
-                                Div(Icon("check2-circle", cls="me-2"), Span("Wholesale supply, delivery timelines, and availability"), cls="cta-list-item"),
+                                *[Div(Icon("check2-circle", cls="me-2"), Span(item), cls="cta-list-item") for item in (brand.get("contact_support_items") or [])],
                                 cls="cta-list",
                             ),
                             cls="value-card border-0 h-100",
@@ -425,12 +442,7 @@ def contact_page() -> tuple[Any, ...]:
                         cols=12,
                     ),
                     Col(
-                        Img(
-                            src="https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=1400&q=80",
-                            alt="Styled interior decor accessories on a modern shelf",
-                            cls="contact-image",
-                            loading="lazy",
-                        ),
+                        Img(src=brand["contact_image_url"], alt=brand.get("contact_image_alt") or "", cls="contact-image", loading="lazy") if brand.get("contact_image_url") else Div(),
                         lg=6,
                         cols=12,
                         cls="mt-4 mt-lg-0",
@@ -441,9 +453,9 @@ def contact_page() -> tuple[Any, ...]:
                 Row(
                     Col(
                         Card(
-                            Badge("Send us a message", variant="light", cls="mb-3"),
-                            H3("Or fill out this form", cls="value-title"),
-                            P("We'll get back to you within 2 hours during business hours.", cls="value-copy mb-3"),
+                            Badge(brand.get("contact_form_eyebrow") or "", variant="light", cls="mb-3") if brand.get("contact_form_eyebrow") else Div(),
+                            H3(brand.get("contact_form_title") or "", cls="value-title") if brand.get("contact_form_title") else Div(),
+                            P(brand.get("contact_form_copy") or "", cls="value-copy mb-3") if brand.get("contact_form_copy") else Div(),
                             contact_form(),
                             cls="value-card border-0 h-100",
                             body_cls="p-4 p-lg-5",
@@ -468,19 +480,24 @@ def contact_page() -> tuple[Any, ...]:
 
 def services_page() -> tuple[Any, ...]:
     """Full services listing page with inquiry form."""
-    services = get_services()
+    result = get_services_result()
+    services = result.data
+    brand_result = get_brand_config_result()
+    brand = brand_result.data
+    copy = brand.get("storefront_copy") or {}
+    copy = copy if isinstance(copy, dict) else {}
     return (
         page_intro_banner(
-            "Our Services",
-            "Professional interior styling, supply, and consultancy.",
-            "From curtain design to complete room makeovers, SJ Interiors offers a full range of services for homes and businesses.",
+            copy.get("services_eyebrow", ""),
+            copy.get("services_intro_title", ""),
+            copy.get("services_intro_copy", ""),
         ),
-        how_it_works_section(),
+        how_it_works_section(brand=brand),
         Div(
             Container(
-                services_grid(services) if services else empty_state(
-                    "No services yet",
-                    "We're setting up our service catalog. Check back soon!",
+                services_grid(services) if services and result.ok else empty_state(
+                    "Services temporarily unavailable" if not result.ok else "No services available",
+                    "We could not load the service catalog. Please try again soon." if not result.ok else "Contact the store to ask about available services.",
                     action_label="Browse Shop",
                     action_href="/shop",
                 ),
@@ -492,9 +509,9 @@ def services_page() -> tuple[Any, ...]:
                 Row(
                     Col(
                         section_intro(
-                            "Get in touch",
-                            "Tell us about your project",
-                            "Select the services you're interested in and we'll reach out to discuss your needs.",
+                            copy.get("services_contact_eyebrow", ""),
+                            copy.get("services_contact_title", ""),
+                            copy.get("services_contact_copy", ""),
                             align="start",
                         ),
                         lg=5,
@@ -515,7 +532,7 @@ def services_page() -> tuple[Any, ...]:
             ),
             cls="content-section content-section-soft",
         ),
-        wholesale_cta_section(),
+        wholesale_cta_section(brand=brand),
     )
 
 
@@ -534,7 +551,7 @@ def order_lookup_page() -> tuple[Any, ...]:
                         Card(
                             Badge("Order lookup", variant="light", cls="mb-3"),
                             H3("Enter your order number", cls="value-title"),
-                            P("Your order number starts with SJ- followed by the year and sequence, e.g. SJ-2026-0001.", cls="value-copy mb-3"),
+                            P("Your order number starts with SJ- followed by the year and a unique code, e.g. SJ-2026-12345678.", cls="value-copy mb-3"),
                             order_lookup_form(),
                             cls="value-card border-0 h-100",
                             body_cls="p-4 p-lg-5",
@@ -601,8 +618,23 @@ def setup_site_routes(app: Any) -> None:
     @app.get("/health")
     def health() -> JSONResponse:
         return JSONResponse(
-            {"status": "healthy", "service": BUSINESS_NAME.lower().replace(" ", "-")}
+            {"status": "healthy", "service": (get_brand_config().get("business_name") or "store").lower().replace(" ", "-")}
         )
+
+    @app.get("/content/version")
+    def public_content_version() -> JSONResponse:
+        """Version public catalog/editorial rows for open-page refresh polling."""
+        try:
+            return JSONResponse(
+                {"version": get_public_content_version()},
+                headers={"Cache-Control": "no-store"},
+            )
+        except Exception:
+            return JSONResponse(
+                {"error": "Public content version is temporarily unavailable."},
+                status_code=503,
+                headers={"Cache-Control": "no-store"},
+            )
 
     # ── HTMX fragment endpoints ─────────────────────────────────
 
@@ -619,8 +651,10 @@ def setup_site_routes(app: Any) -> None:
     @app.get("/shop/results")
     def shop_results(category: str = "all", sort: str = "featured", q: str = "") -> Any:
         """HTMX: return filtered, searched, and sorted product grid."""
-        active_category = category if category in get_category_slugs() else "all"
-        filtered = get_products(active_category)
+        category_result = get_categories_result()
+        product_result = get_products_result(category if category and category != "all" else None)
+        active_category = category if category in [item.get("slug") for item in category_result.data] else "all"
+        filtered = product_result.data
 
         if q:
             q_lower = q.lower().strip()
@@ -638,7 +672,7 @@ def setup_site_routes(app: Any) -> None:
         elif sort == "name_asc":
             filtered = sorted(filtered, key=lambda p: _component_value(p, "name", "").lower())
 
-        return product_grid(filtered)
+        return product_grid(filtered, categories=category_result.data, unavailable=not product_result.ok or not category_result.ok)
 
     @app.get("/shop/filter")
     def shop_filter(category: str = "all") -> Any:
@@ -673,13 +707,13 @@ def setup_site_routes(app: Any) -> None:
 
         if result:
             return Div(
-                P("Thank you! We've received your message and will respond within 2 hours.",
+                P("Thank you. Your message was received, and the store team will follow up soon.",
                   cls="alert alert-success"),
                 id="contact-form-result",
             )
         return Div(
-            P("Thank you! Your message has been noted. We'll be in touch soon.",
-              cls="alert alert-info"),
+            P("We could not send your message. Please try again or contact the store on WhatsApp.",
+              cls="alert alert-danger"),
             id="contact-form-result",
         )
 
@@ -699,8 +733,18 @@ def setup_site_routes(app: Any) -> None:
         real_errors = []
         if not customer_name or len(customer_name) < 2:
             real_errors.append("Name must be at least 2 characters.")
-        if not phone or not NIGERIAN_PHONE.match(phone):
+        if not phone or not NIGERIAN_PHONE.match(phone.strip()):
             real_errors.append("Please enter a valid Nigerian phone number (e.g. 08026022672).")
+        if email and not EMAIL_REGEX.match(email.strip()):
+            real_errors.append("Please enter a valid email address.")
+        if not selected_services:
+            real_errors.append("Select at least one service category.")
+        if window_count:
+            try:
+                if not 1 <= int(window_count) <= 50:
+                    raise ValueError
+            except ValueError:
+                real_errors.append("Estimated window count must be between 1 and 50.")
 
         if real_errors:
             return Div(
@@ -731,17 +775,22 @@ def setup_site_routes(app: Any) -> None:
             service_inquiry=True,
         )
 
-        wa_followup = quote(f"Hello SJ Interiors, I just submitted an official service request for {', '.join(selected_services) if selected_services else 'Interior Decoration'}. My name is {customer_name}.")
+        if not result:
+            return Div(
+                P("We could not send your service request. Please try again or contact the store on WhatsApp.",
+                  cls="alert alert-danger mb-0"),
+                id="service-form-result",
+            )
 
         return Div(
             Card(
                 Div(
                     Icon("check-circle-fill", size="2rem", cls="text-success mb-2"),
                     H4("Service Request Received!", cls="h5 fw-bold text-success mb-2"),
-                    P("Your project details have been sent to our design and estimation team. We will prepare your official proposal/quotation promptly.", cls="small text-muted mb-3"),
+                    P("The store team will review your project details and follow up to discuss your requirements and quotation.", cls="small text-muted mb-3"),
                     A(
                         Icon("whatsapp", cls="me-1"), "Follow Up Immediately on WhatsApp",
-                        href=f"https://wa.me/{WHATSAPP_NUMBER}?text={wa_followup}",
+                        href=whatsapp_url(f"Hello SJ Interiors, I just submitted a service request for {', '.join(selected_services) if selected_services else 'a service'}. My name is {customer_name}."),
                         target="_blank", rel="noreferrer",
                         cls="btn btn-success btn-sm fw-bold",
                     ),
@@ -759,12 +808,17 @@ def setup_site_routes(app: Any) -> None:
         return JSONResponse({"status": "ok"})
 
     @app.get("/order-lookup/result")
-    def order_lookup_result(order_number: str = "") -> Any:
+    def order_lookup_result(req: Request, order_number: str = "", phone: str = "") -> Any:
         """HTMX: return order status fragment."""
+        client_ip = req.client.host if req.client else "unknown"
+        if _order_lookup_limited(client_ip):
+            return empty_state("Please try later", "Too many lookup attempts. Wait 15 minutes and try again.")
         if not order_number or not order_number.strip():
             return empty_state("Missing order number", "Please enter your order number to look up status.")
 
-        order = get_order_by_number(order_number.strip())
+        if not phone.strip():
+            return empty_state("Phone number required", "Enter the phone number associated with this order.")
+        order = get_order_by_number(order_number.strip(), phone.strip())
         return order_status_result_card(order, searched_num=order_number.strip())
 
     @app.get("/feedback")
@@ -1015,9 +1069,9 @@ def setup_site_routes(app: Any) -> None:
                                             Div(
                                                 Label("Urgency Level", cls="form-label small fw-bold text-dark"),
                                                 Select(
-                                                    Option("Normal (Resolve within 48 hours)", value="normal", selected=True),
-                                                    Option("Urgent (Resolve within 24 hours)", value="urgent"),
-                                                    Option("Priority (Immediate Sister Attention)", value="priority"),
+                                                    Option("Normal", value="normal", selected=True),
+                                                    Option("Urgent", value="urgent"),
+                                                    Option("Priority", value="priority"),
                                                     name="urgency", cls="form-select mb-3",
                                                 ),
                                             ),
@@ -1030,7 +1084,7 @@ def setup_site_routes(app: Any) -> None:
                                                 ),
                                             ),
                                             Button(
-                                                Span(Icon("send", cls="me-2"), "Submit Support Ticket to Co-Owners"),
+                                                Span(Icon("send", cls="me-2"), "Submit Support Ticket"),
                                                 type="submit", cls="btn btn-brand-berry px-4 py-3 fw-bold w-100",
                                                 hx_post="/feedback/submit",
                                                 hx_include="closest form",
@@ -1086,7 +1140,14 @@ def setup_site_routes(app: Any) -> None:
             "urgency": form.get("urgency", "normal"),
         }
 
-        entry = insert_client_feedback(data)
+        try:
+            entry = insert_client_feedback(data)
+        except RuntimeError:
+            return Div(
+                Badge("Not submitted", variant="danger", cls="me-2"),
+                "We could not save your message. Please try again in a moment or contact the store directly.",
+                cls="alert alert-danger mb-4",
+            )
         wa_num = whatsapp_url(f"Hello SJ Interiors, I just submitted a {kind} on your feedback portal. Customer: {name}")
 
         if kind == "review":
@@ -1094,7 +1155,7 @@ def setup_site_routes(app: Any) -> None:
                 Div(
                     Icon("check-circle-fill", size="2.5rem", cls="text-success mb-3"),
                     H4("Thank You for Sharing Your Experience!", cls="fw-bold text-dark"),
-                    P(f"Dear {name}, your review has been submitted directly to Sister Mercy and Christianah. Once approved by our team, it will be published to the SJ Interiors website testimonials carousel.", cls="text-muted small mb-4"),
+                    P(f"Dear {name}, your review has been saved for the store owners to review. If approved, it can be published on the SJ Interiors website.", cls="text-muted small mb-4"),
                     A(Icon("arrow-left", cls="me-1"), "Return to Homepage", href="/", cls="btn btn-outline-primary btn-sm me-2"),
                     A(Icon("bag", cls="me-1"), "Browse Featured Shop", href="/shop", cls="btn btn-primary btn-sm"),
                     cls="text-center p-4",
@@ -1106,7 +1167,7 @@ def setup_site_routes(app: Any) -> None:
                 Div(
                     Icon("shield-check", size="2.5rem", cls="text-danger mb-3"),
                     H4("Service Ticket Logged Successfully", cls="fw-bold text-dark"),
-                    P(f"Dear {name}, your service ticket (Ref: {entry.get('id')}) has been received. Co-owners Mercy Olorundare and Christianah Alade have been notified to review your case and follow up with prompt resolution.", cls="text-muted small mb-3"),
+                    P(f"Dear {name}, your service ticket (Ref: {entry.get('id')}) has been saved for the store owners to review.", cls="text-muted small mb-3"),
                     A(Icon("whatsapp", cls="me-1"), "Follow Up Directly on WhatsApp", href=wa_num, target="_blank", rel="noreferrer", cls="btn btn-success btn-sm fw-bold"),
                     cls="text-center p-4",
                 ),
