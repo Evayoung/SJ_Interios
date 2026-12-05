@@ -217,7 +217,7 @@ def shop_page(category: str = "all", sort: str = "featured", q: str = "") -> tup
                             align="start",
                         ),
                         lg=7,
-                        cols=12,
+                        span=12,
                     ),
                     Col(
                         Card(
@@ -231,7 +231,7 @@ def shop_page(category: str = "all", sort: str = "featured", q: str = "") -> tup
                             body_cls="p-4",
                         ),
                         lg=5,
-                        cols=12,
+                        span=12,
                         cls="mt-4 mt-lg-0",
                     ),
                     cls="align-items-center g-4", cols=1, cols_md=2,
@@ -288,18 +288,18 @@ def about_page() -> tuple[Any, ...]:
                             body_cls="p-4 p-lg-5",
                         ),
                         lg=7,
-                        cols=12,
+                        span=12,
                     ),
                     Col(
                         Img(src=brand["about_image_url"], alt=brand.get("about_image_alt") or "", cls="about-image", loading="lazy") if brand.get("about_image_url") else Div(),
                         lg=5,
-                        cols=12,
+                        span=12,
                         cls="mt-4 mt-lg-0",
                     ),
                     cls="align-items-center g-4", cols=1, cols_md=2,
                 ),
                 Row(
-                    *[Col(card, lg=4, cols=12, cls="mb-4") for card in story_cards],
+                    *[Col(card, lg=4, span=12, cls="mb-4") for card in story_cards],
                     cls="g-4 mt-4", cols=1, cols_lg=3
                 ),
             ),
@@ -318,7 +318,7 @@ def about_page() -> tuple[Any, ...]:
                             align="start",
                         ),
                         lg=5,
-                        cols=12,
+                        span=12,
                     ),
                     Col(
                         Card(
@@ -334,7 +334,7 @@ def about_page() -> tuple[Any, ...]:
                             body_cls="p-4 p-lg-5",
                         ) if brand.get("wholesale_benefits") else Div(),
                         lg=7,
-                        cols=12,
+                        span=12,
                         cls="mt-4 mt-lg-0",
                     ),
                     cls="align-items-center g-4", cols=1, cols_md=2,
@@ -408,7 +408,7 @@ def contact_page() -> tuple[Any, ...]:
                             body_cls="p-4 p-lg-5",
                         ),
                         lg=7,
-                        cols=12,
+                        span=12,
                     ),
                     Col(
                         Card(
@@ -420,12 +420,12 @@ def contact_page() -> tuple[Any, ...]:
                             body_cls="p-4 p-lg-5",
                         ),
                         lg=5,
-                        cols=12,
+                        span=12,
                         cls="mt-4 mt-lg-0",
                     ),
                     cls="align-items-stretch g-4", cols=1, cols_md=2,
                 ),
-                Row(*[Col(card, lg=4, cols=12, cls="mb-4") for card in social_cards], cls="g-4 mt-4") if social_cards else Div(),
+                Row(*[Col(card, lg=4, span=12, cls="mb-4") for card in social_cards], cls="g-4 mt-4") if social_cards else Div(),
                 Row(
                     Col(
                         Card(
@@ -439,12 +439,12 @@ def contact_page() -> tuple[Any, ...]:
                             body_cls="p-4 p-lg-5",
                         ),
                         lg=6,
-                        cols=12,
+                        span=12,
                     ),
                     Col(
                         Img(src=brand["contact_image_url"], alt=brand.get("contact_image_alt") or "", cls="contact-image", loading="lazy") if brand.get("contact_image_url") else Div(),
                         lg=6,
-                        cols=12,
+                        span=12,
                         cls="mt-4 mt-lg-0",
                     ),
                     cls="align-items-center g-4 mt-2", cols=1, cols_md=2,
@@ -461,13 +461,13 @@ def contact_page() -> tuple[Any, ...]:
                             body_cls="p-4 p-lg-5",
                         ),
                         lg=6,
-                        cols=12,
+                        span=12,
                         cls="mt-4",
                     ),
                     Col(
                         empty_state("", "") if False else Div(),  # Placeholder
                         lg=6,
-                        cols=12,
+                        span=12,
                         cls="mt-4",
                     ),
                     cls="align-items-start g-4 mt-2", cols=1, cols_md=2,
@@ -515,7 +515,7 @@ def services_page() -> tuple[Any, ...]:
                             align="start",
                         ),
                         lg=5,
-                        cols=12,
+                        span=12,
                     ),
                     Col(
                         Card(
@@ -524,7 +524,7 @@ def services_page() -> tuple[Any, ...]:
                             body_cls="p-4 p-lg-5",
                         ),
                         lg=7,
-                        cols=12,
+                        span=12,
                         cls="mt-4 mt-lg-0",
                     ),
                     cls="align-items-start g-4", cols=1, cols_md=2,
@@ -557,7 +557,7 @@ def order_lookup_page() -> tuple[Any, ...]:
                             body_cls="p-4 p-lg-5",
                         ),
                         lg=6,
-                        cols=12,
+                        span=12,
                     ),
                     Col(
                         Card(
@@ -575,7 +575,7 @@ def order_lookup_page() -> tuple[Any, ...]:
                             body_cls="p-4 p-lg-5",
                         ),
                         lg=6,
-                        cols=12,
+                        span=12,
                         cls="mt-4 mt-lg-0",
                     ),
                     cls="align-items-start g-4", cols=1, cols_md=2,
@@ -785,7 +785,7 @@ def setup_site_routes(app: Any) -> None:
         return Div(
             Card(
                 Div(
-                    Icon("check-circle-fill", size="2rem", cls="text-success mb-2"),
+                    Icon("check-circle-fill", style="font-size: 2rem;", cls="text-success mb-2"),
                     H4("Service Request Received!", cls="h5 fw-bold text-success mb-2"),
                     P("The store team will review your project details and follow up to discuss your requirements and quotation.", cls="small text-muted mb-3"),
                     A(
@@ -1153,7 +1153,7 @@ def setup_site_routes(app: Any) -> None:
         if kind == "review":
             return Div(
                 Div(
-                    Icon("check-circle-fill", size="2.5rem", cls="text-success mb-3"),
+                    Icon("check-circle-fill", style="font-size: 2.5rem;", cls="text-success mb-3"),
                     H4("Thank You for Sharing Your Experience!", cls="fw-bold text-dark"),
                     P(f"Dear {name}, your review has been saved for the store owners to review. If approved, it can be published on the SJ Interiors website.", cls="text-muted small mb-4"),
                     A(Icon("arrow-left", cls="me-1"), "Return to Homepage", href="/", cls="btn btn-outline-primary btn-sm me-2"),
@@ -1165,7 +1165,7 @@ def setup_site_routes(app: Any) -> None:
         else:
             return Div(
                 Div(
-                    Icon("shield-check", size="2.5rem", cls="text-danger mb-3"),
+                    Icon("shield-check", style="font-size: 2.5rem;", cls="text-danger mb-3"),
                     H4("Service Ticket Logged Successfully", cls="fw-bold text-dark"),
                     P(f"Dear {name}, your service ticket (Ref: {entry.get('id')}) has been saved for the store owners to review.", cls="text-muted small mb-3"),
                     A(Icon("whatsapp", cls="me-1"), "Follow Up Directly on WhatsApp", href=wa_num, target="_blank", rel="noreferrer", cls="btn btn-success btn-sm fw-bold"),

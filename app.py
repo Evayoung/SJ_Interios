@@ -40,7 +40,7 @@ except Exception as e:
     print(f"Error mounting local assets: {e}")
 
 app.hdrs = app.hdrs + [
-    Link(rel="stylesheet", href="/assets/custom.css?v=20261205"),
+    Link(rel="stylesheet", href="/assets/custom.css?v=20261205-hero-media-restored"),
 ]
 
 setup_site_routes(app)

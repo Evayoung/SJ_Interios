@@ -126,16 +126,16 @@ def site_footer(brand: dict[str, Any] | None = None) -> Div:
     return Div(Container(Row(
         Col(H3(brand.get("business_name") or "Store", cls="footer-brand"),
             P(brand.get("short_intro") or "", cls="footer-copy"), footer_social_links(socials),
-            lg=5, cols=12, cls="mb-4 mb-lg-0"),
+            lg=5, span=12, cls="mb-4 mb-lg-0"),
         Col(H4("Quick Links", cls="footer-title"),
             A("Home", href="/", cls="footer-link d-block"), A("Shop", href="/shop", cls="footer-link d-block"),
             A("Services", href="/services", cls="footer-link d-block"), A("About", href="/about", cls="footer-link d-block"),
             A("Contact", href="/contact", cls="footer-link d-block"), A("Order Lookup", href="/order-lookup", cls="footer-link d-block"),
-            lg=3, md=6, cols=12, cls="mb-4 mb-md-0"),
+            lg=3, md=6, span=12, cls="mb-4 mb-md-0"),
         Col(H4("Reach Us", cls="footer-title"),
             *[P(number, cls="footer-link") for number in phones],
             *[P(item.get("handle") or item.get("label") or "", cls="footer-link") for item in socials],
-            P(brand.get("address") or "", cls="footer-link"), lg=4, md=6, cols=12),
+            P(brand.get("address") or "", cls="footer-link"), lg=4, md=6, span=12),
         cls="g-4", cols=1, cols_md=2, cols_lg=3),
         Div(P("", cls="footer-note mb-0"), cls="footer-base mt-4 pt-4")), cls="site-footer mt-5")
 
@@ -177,7 +177,7 @@ def hero_section(brand: dict[str, Any] | None = None, hero_slides: list[Any] | N
         Div(*[Div(Span(item.get("value", "")), Small(item.get("label", "")), cls="hero-stat") for item in (brand.get("hero_stats") or []) if isinstance(item, dict)], cls="d-flex flex-wrap gap-3 mt-4") if brand.get("hero_stats") else Div(),
         cls="hero-side-card border-0",
         body_cls="p-4 p-lg-5 d-none d-lg-block",
-    ) if any(brand.get(key) for key in ("hero_badge", "hero_title", "hero_note", "hero_stats")) else Div()
+    ) if any(brand.get(key) for key in ("hero_badge", "hero_title", "hero_note", "hero_stats")) else _hero_visual(hero_slides)
     carousel_content = Carousel(
         *slides,
         carousel_id="sjHero",
@@ -227,17 +227,40 @@ def hero_section(brand: dict[str, Any] | None = None, hero_slides: list[Any] | N
                             Div(*[Span(item.get("label", "")) for item in (brand.get("hero_chips") or []) if isinstance(item, dict) and item.get("label")], cls="hero-chip-row mt-4") if brand.get("hero_chips") else Div(),
                             cls="hero-copy-wrap justify-content-center justify-content-lg-start w-100 px-3",
                         ),
+                        span=12,
                         lg=7,
-                        cols=12,
                     ),
-                    Col(highlight_card, lg=5, cols=12, cls="mt-4 mt-lg-0"),
-                    cls="align-items-center hero-content-row", cols=1, cols_lg=2
+                    Col(highlight_card, span=12, lg=5, cls="mt-4 mt-lg-0 d-none d-lg-block"),
+                    cls="align-items-center hero-content-row"
                 ),
                 cls="hero-content position-relative",
             ),
             cls="hero-content-layer",
         ),
         cls="hero-shell position-relative overflow-hidden",
+    )
+
+
+def _hero_visual(slides: list[Any]) -> Div:
+    """Build the decorative hero-side composition from configured storefront imagery."""
+    slide_images = [
+        (slide.get("image_url") or slide.get("image", ""), slide.get("alt") or slide.get("description", ""))
+        for slide in slides if isinstance(slide, dict) and (slide.get("image_url") or slide.get("image"))
+    ]
+    category_images = [
+        (_product_value(category, "image_url", ""), _product_value(category, "label", "Interior styling"))
+        for category in get_categories()
+        if _product_value(category, "image_url", "")
+    ]
+    images = slide_images or category_images
+    main = Img(src=images[0][0], alt=images[0][1], loading="lazy", cls="hero-visual-main-image") if images else Div()
+    secondary = Img(src=images[1][0], alt=images[1][1], loading="lazy", cls="hero-visual-secondary-image") if len(images) > 1 else Div()
+    return Div(
+        Div(main, cls="hero-visual-main"),
+        Div(secondary, cls="hero-visual-secondary") if len(images) > 1 else Div(),
+        Div(Icon("stars", cls="me-2"), Span(images[0][1] if images else ""), cls="hero-visual-caption"),
+        cls="hero-visual-panel",
+        aria_label="Interior styling highlights",
     )
 
 
@@ -268,7 +291,7 @@ def featured_categories_section(categories: list[Any] | None = None) -> Div:
             section_intro(brand.get("categories_eyebrow") or "", brand.get("categories_title") or "", brand.get("categories_copy") or "") if any(brand.get(key) for key in ("categories_eyebrow", "categories_title", "categories_copy")) else Div(),
             Row(
                 *[
-                    Col(category_card(category), lg=4, cols=12, cls="mb-4")
+                    Col(category_card(category), lg=4, span=12, cls="mb-4")
                     for category in featured
                 ],
                 cls="g-4 mt-1", cols=1, cols_md=2, cols_lg=3
@@ -353,7 +376,7 @@ def product_card(product: Any) -> Card:
 def product_grid(products: list[Any], categories: list[Any] | None = None, unavailable: bool = False) -> Div:
     """Responsive product grid."""
     if unavailable:
-        return Div(Card(Div(Icon("cloud-slash", size="2.5rem", cls="text-warning mb-3"),
+        return Div(Card(Div(Icon("cloud-slash", style="font-size: 2.5rem;", cls="text-warning mb-3"),
                             H4("Catalog temporarily unavailable", cls="mb-2"),
                             P("We could not load the current catalog. Please try again shortly or contact the store.", cls="text-muted"),
                             A("Contact the Store", href="/contact", cls="btn btn-primary btn-sm mt-2"),
@@ -362,7 +385,7 @@ def product_grid(products: list[Any], categories: list[Any] | None = None, unava
         return Div(
             Card(
                 Div(
-                    Icon("search", size="2.5rem", cls="text-muted mb-3"),
+                    Icon("search", style="font-size: 2.5rem;", cls="text-muted mb-3"),
                     H4("No products found", cls="mb-2"),
                     P("Try adjusting your search terms or category filter.", cls="text-muted"),
                     A("View All Products", href="/shop", cls="btn btn-primary btn-sm mt-2"),
@@ -385,7 +408,7 @@ def product_grid(products: list[Any], categories: list[Any] | None = None, unava
             prepared.append(product)
     return Div(
         Row(
-            *[Col(product_card(product), lg=4, cols=12, cls="mb-4") for product in prepared],
+            *[Col(product_card(product), lg=4, span=12, cls="mb-4") for product in prepared],
             cls="g-4", cols=1, cols_md=2, cols_lg=3
         ),
         cls="product-grid px-3",
@@ -428,7 +451,7 @@ def shop_search_and_sort_bar(active_category: str = "all", active_sort: str = "f
                     ),
                     cls="input-group",
                 ),
-                lg=7, cols=12, cls="mb-2 mb-lg-0",
+                lg=7, span=12, cls="mb-2 mb-lg-0",
             ),
             Col(
                 Div(
@@ -446,7 +469,7 @@ def shop_search_and_sort_bar(active_category: str = "all", active_sort: str = "f
                     ),
                     cls="d-flex align-items-center gap-2",
                 ),
-                lg=5, cols=12,
+                lg=5, span=12,
             ),
             cls="g-2 align-items-center",
         ),
@@ -503,8 +526,8 @@ def lookbook_section(brand: dict[str, Any] | None = None, items: list[dict[str, 
             photos.append(Img(src=image, alt=item.get("alt", ""), cls="lookbook-image lookbook-main" if index == 0 else "lookbook-image lookbook-float", loading="lazy"))
     return Div(Container(Row(
         Col(section_intro(_copy(brand, "home_values_eyebrow"), brand.get("about_subtitle") or "", brand.get("short_intro") or "", align="start"),
-            Div(*value_cards, cls="mt-4"), lg=5, cols=12),
-        Col(Div(*photos, cls="lookbook-stack") if photos else Div(), cols=12, cls="mt-4 mt-lg-0"),
+            Div(*value_cards, cls="mt-4"), lg=5, span=12),
+        Col(Div(*photos, cls="lookbook-stack") if photos else Div(), span=12, cls="mt-4 mt-lg-0"),
         cls="align-items-center g-4", cols=1, cols_md=2)), cls="content-section")
 
 
@@ -522,8 +545,8 @@ def wholesale_cta_section(brand: dict[str, Any] | None = None) -> Div:
             Button(_copy(brand, "wholesale_button"),
                    href=whatsapp_url("Hello, I would like to ask about an order.") if phone else "/contact",
                    target="_blank" if phone else None, rel="noreferrer" if phone else None, cls="px-4"),
-            lg=6, cols=12),
-        Col(Div(*[Div(Icon("check2-circle", cls="me-2"), Span(item), cls="cta-list-item") for item in benefits], cls="cta-list"), lg=6, cols=12),
+            lg=6, span=12),
+        Col(Div(*[Div(Icon("check2-circle", cls="me-2"), Span(item), cls="cta-list-item") for item in benefits], cls="cta-list"), lg=6, span=12),
         cls="align-items-center g-4", cols=1, cols_md=2)), cls="content-section content-section-cta")
 
 
@@ -540,7 +563,7 @@ def testimonials_section(testimonials: list[dict] | None = None, brand: dict[str
         cards.append(Col(Card(Div(*[Icon("star-fill", cls="text-warning me-1") for _ in range(max(0, min(rating, 5)))], cls="d-flex mb-2"),
             P(f'"{text}"', cls="fst-italic text-secondary mb-3 flex-grow-1"),
             Div(P(item.get("name") or "Client", cls="fw-bold mb-0 text-dark"), Small(role, cls="text-muted"), cls="pt-3 border-top mt-auto"),
-            cls="h-100 border-0 shadow-sm p-3", body_cls="d-flex flex-column h-100 p-2"), lg=4, cols=12, cls="mb-3"))
+            cls="h-100 border-0 shadow-sm p-3", body_cls="d-flex flex-column h-100 p-2"), lg=4, span=12, cls="mb-3"))
     brand = brand or get_brand_config()
     return Div(Container(section_intro(_copy(brand, "home_testimonials_eyebrow"), _copy(brand, "home_testimonials_title"), _copy(brand, "home_testimonials_copy"), align="center"), Row(*cards, cls="g-4 mt-2")), cls="content-section bg-light py-5")
 
@@ -556,7 +579,7 @@ def before_after_section(transformations: list[dict] | None = None, brand: dict[
         cards.append(Col(Card(Img(src=image, alt=item.get("title", ""), cls="card-img-top object-fit-cover", style="height: 18rem;") if image else Div(),
             Div(Badge(item.get("tag") or item.get("category") or "Project", variant="warning", cls="mb-2"), H3(item.get("title", ""), cls="h4 fw-bold mb-3"),
                 P(item.get("before") or item.get("before_desc") or "", cls="small text-muted"), P(item.get("after") or item.get("after_desc") or "", cls="small text-dark fw-semibold"), cls="p-3"),
-            cls="h-100 border-0 shadow-sm", body_cls="p-0"), lg=6, cols=12, cls="mb-3"))
+            cls="h-100 border-0 shadow-sm", body_cls="p-0"), lg=6, span=12, cls="mb-3"))
     brand = brand or get_brand_config()
     return Div(Container(section_intro(_copy(brand, "home_portfolio_eyebrow"), _copy(brand, "home_portfolio_title"), _copy(brand, "home_portfolio_copy"), align="center"), Row(*cards, cls="g-4 mt-2")), cls="content-section bg-light py-5")
 
@@ -565,7 +588,7 @@ def floating_quote_bag_button() -> Div:
     """Floating cart bag trigger with dynamic badge count."""
     return Div(
         Button(
-            Icon("bag-check", size="1.4rem"),
+            Icon("bag-check", style="font-size: 1.4rem;"),
             Span("0", id="cart-item-count", cls="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark border"),
             type="button",
             cls="btn btn-dark shadow-lg rounded-circle position-relative p-3",
@@ -693,7 +716,7 @@ def quick_view_modal_fragment(product: Any) -> Div:
                 Div(*extra_thumbs, cls="d-flex mt-2 overflow-auto") if extra_thumbs else None,
                 cls="mb-3 mb-md-0",
             ),
-            md=6, cols=12,
+            md=6, span=12,
         ),
         Col(
             Div(
@@ -734,7 +757,7 @@ def quick_view_modal_fragment(product: Any) -> Div:
                 ),
                 cls="d-flex flex-column h-100 justify-content-between",
             ),
-            md=6, cols=12,
+            md=6, span=12,
         ),
         cls="g-4 align-items-center",
     )
@@ -958,7 +981,7 @@ def services_grid(services: list[Any]) -> Div:
             Div(Badge(f"Service {index:02d}", variant="light", cls="text-dark border me-2"), H3(title, cls="h5 fw-bold text-dark mb-2"), P(summary, cls="small text-secondary mb-3"),
                 Div(P("Included", cls="fw-bold small text-dark mb-2"), Div(*inclusions, cls="mb-3"), cls="bg-light p-3 rounded-3 mb-3") if inclusions else Div(),
                 A(Icon("whatsapp", cls="me-1"), "Request a Quote", href=whatsapp_url(f"Hello, I would like a quotation for {title}."), target="_blank", rel="noreferrer", cls="btn btn-success btn-sm w-100 fw-semibold text-white py-2"), cls="p-4 d-flex flex-column h-100"),
-            cls="border-0 shadow-sm h-100 bg-white", body_cls="p-0 d-flex flex-column h-100"), lg=4, md=6, cols=12, cls="mb-4"))
+            cls="border-0 shadow-sm h-100 bg-white", body_cls="p-0 d-flex flex-column h-100"), lg=4, md=6, span=12, cls="mb-4"))
     return Div(Row(*cards, cls="g-4", cols=1, cols_md=2, cols_lg=3), cls="services-grid")
 
 
@@ -1122,7 +1145,7 @@ def how_it_works_section(brand: dict[str, Any] | None = None) -> Div:
                         ),
                         lg=3,
                         md=6,
-                        cols=12,
+                        span=12,
                         cls="mb-4",
                     )
                     for step in steps
@@ -1263,7 +1286,7 @@ def order_status_result_card(order: dict | None, searched_num: str = "") -> Div:
         return Div(
             Card(
                 Div(
-                    Icon("exclamation-circle", size="2.5rem", cls="text-warning mb-3"),
+                    Icon("exclamation-circle", style="font-size: 2.5rem;", cls="text-warning mb-3"),
                     H4("Order Not Found", cls="mb-2"),
                     P(f"We could not locate an order matching '{searched_num}'. Please check the order number or contact our WhatsApp support team.", cls="text-muted small"),
                     A(
@@ -1291,7 +1314,7 @@ def order_status_result_card(order: dict | None, searched_num: str = "") -> Div:
         timeline_nodes.append(
             Div(
                 Div(
-                    Icon("check" if is_done else "circle", size="0.9rem"),
+                    Icon("check" if is_done else "circle", style="font-size: 0.9rem;"),
                     cls=f"rounded-circle d-flex align-items-center justify-content-center text-white {'bg-success' if is_done else 'bg-secondary'}",
                     style="width: 2rem; height: 2rem;",
                 ),
