@@ -1051,7 +1051,7 @@ body {
   .hero-carousel-layer,
   .hero-overlay-layer,
   .hero-content-layer {
-    min-height: 42rem;
+    min-height: 38rem;
   }
 
   .hero-carousel,
@@ -1059,15 +1059,36 @@ body {
   .hero-carousel .carousel-item,
   .hero-slide-image,
   .hero-content-row {
-    min-height: 42rem;
+    min-height: 38rem;
   }
 
   .hero-content {
-    padding: 2.5rem 0.75rem 3rem;
+    padding: 2.1rem 0.75rem 2.5rem;
+  }
+
+  .hero-copy-wrap {
+    max-width: 36rem;
+    margin-inline: auto;
+    text-align: left;
+  }
+
+  .hero-highlight-col {
+    display: block !important;
+    max-width: 34rem;
+    margin-inline: auto;
+  }
+
+  .hero-highlight-col .card {
+    border-radius: 1.25rem;
+    box-shadow: 0 1rem 2.5rem rgba(12, 7, 22, 0.22);
   }
 
   .hero-title {
-    font-size: 2.6rem;
+    margin-top: 0.75rem;
+  }
+
+  .hero-title {
+    font-size: 2.35rem;
   }
 
   .carousel-control-prev,

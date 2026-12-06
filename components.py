@@ -176,7 +176,7 @@ def hero_section(brand: dict[str, Any] | None = None, hero_slides: list[Any] | N
         P(hero_note, cls="hero-side-copy") if hero_note else Div(),
         Div(*[Div(Span(item.get("value", "")), Small(item.get("label", "")), cls="hero-stat") for item in (brand.get("hero_stats") or []) if isinstance(item, dict)], cls="d-flex flex-wrap gap-3 mt-4") if brand.get("hero_stats") else Div(),
         cls="hero-side-card border-0",
-        body_cls="p-4 p-lg-5 d-none d-lg-block",
+        body_cls="p-4 p-lg-5",
     ) if any(brand.get(key) for key in ("hero_badge", "hero_title", "hero_note", "hero_stats")) else _hero_visual(hero_slides)
     carousel_content = Carousel(
         *slides,
@@ -230,7 +230,7 @@ def hero_section(brand: dict[str, Any] | None = None, hero_slides: list[Any] | N
                         span=12,
                         lg=7,
                     ),
-                    Col(highlight_card, span=12, lg=5, cls="mt-4 mt-lg-0 d-none d-lg-block"),
+                    Col(highlight_card, span=12, lg=5, cls="mt-4 mt-lg-0 hero-highlight-col"),
                     cls="align-items-center hero-content-row"
                 ),
                 cls="hero-content position-relative",
