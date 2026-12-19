@@ -1,0 +1,250 @@
+/* SJ Interiors — Layout & Section Rhythm */
+
+html,
+body {
+  overflow-x: clip;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.site-main {
+  padding-top: 4.75rem;
+}
+
+.sj-section {
+  padding-block: clamp(3rem, 5.5vw, 5rem);
+}
+
+.sj-section-soft {
+  background-color: var(--sj-surface-soft);
+  border-block: 1px solid var(--sj-border);
+}
+
+.sj-section-cta {
+  background: linear-gradient(135deg, #2B1B48 0%, #1E162B 100%);
+  color: #FFFFFF;
+}
+
+.sj-interior-hero {
+  padding-block: clamp(2rem, 4vw, 3.25rem) clamp(1.25rem, 2.5vw, 2rem);
+  border-bottom: 1px solid var(--sj-border);
+  background-color: var(--sj-surface);
+}
+
+.sj-section-heading {
+  margin-bottom: clamp(1.75rem, 3vw, 2.5rem);
+}
+
+/* Navbar */
+.site-nav {
+  background-color: rgba(250, 248, 245, 0.94);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--sj-border);
+  min-height: 4.75rem;
+}
+
+.brand-name {
+  font-family: var(--sj-font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--sj-ink);
+  line-height: 1.05;
+}
+
+.brand-subtitle {
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sj-ink-muted);
+}
+
+.site-nav .nav-link {
+  color: var(--sj-ink) !important;
+  font-size: 0.9rem;
+  font-weight: 500;
+  padding: 0.5rem 0.85rem !important;
+  border-radius: var(--sj-radius-sm);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.site-nav .nav-link:hover,
+.site-nav .nav-link.nav-current {
+  color: var(--sj-primary) !important;
+  background-color: var(--sj-primary-soft);
+}
+
+/* Hero */
+.hero-shell {
+  display: grid;
+  min-height: clamp(32rem, 76vh, 46rem);
+  background-color: var(--sj-ink);
+  overflow: hidden;
+}
+
+.hero-shell > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.hero-carousel-layer,
+.hero-overlay-layer,
+.hero-content-layer,
+.hero-carousel,
+.hero-carousel .carousel-inner,
+.hero-carousel .carousel-item,
+.hero-slide-image,
+.hero-content-row {
+  min-height: clamp(32rem, 76vh, 46rem);
+  height: clamp(32rem, 76vh, 46rem);
+}
+
+.hero-slide-image {
+  width: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.hero-overlay-layer {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    95deg,
+    rgba(22, 15, 34, 0.86) 0%,
+    rgba(22, 15, 34, 0.64) 48%,
+    rgba(22, 15, 34, 0.28) 100%
+  );
+}
+
+.hero-content-layer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+}
+
+.hero-copy-wrap {
+  max-width: 39rem;
+}
+
+.hero-copy {
+  color: rgba(255, 255, 255, 0.88);
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+  line-height: 1.65;
+  max-width: 34rem;
+}
+
+/* Footer */
+.site-footer {
+  background-color: var(--sj-ink);
+  color: rgba(255, 255, 255, 0.82);
+  padding: clamp(3.5rem, 6vw, 4.75rem) 0 2.25rem;
+}
+
+.footer-brand {
+  font-family: var(--sj-font-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+.footer-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--sj-brass);
+  margin-bottom: 1rem;
+}
+
+.footer-link {
+  color: rgba(255, 255, 255, 0.76);
+  text-decoration: none;
+  font-size: 0.92rem;
+  margin-bottom: 0.55rem;
+  transition: color 0.2s ease;
+}
+
+.footer-link:hover {
+  color: #FFFFFF;
+}
+
+.footer-base {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Floating WhatsApp */
+.floating-whatsapp {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 1035;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.78rem 1.2rem;
+  min-height: 44px;
+  text-decoration: none;
+  color: #FFFFFF;
+  background-color: var(--sj-whatsapp);
+  box-shadow: 0 12px 28px rgba(31, 111, 80, 0.3);
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.floating-whatsapp:hover {
+  background-color: var(--sj-whatsapp-hover);
+  color: #FFFFFF;
+  transform: translateY(-2px);
+}
+
+@media (max-width: 767.98px) {
+  .site-main {
+    padding-top: 4.5rem;
+  }
+
+  .hero-shell,
+  .hero-carousel-layer,
+  .hero-overlay-layer,
+  .hero-content-layer,
+  .hero-carousel,
+  .hero-carousel .carousel-inner,
+  .hero-carousel .carousel-item,
+  .hero-content-row {
+    min-height: 33rem;
+    height: auto;
+  }
+
+  .hero-slide-image {
+    height: 100%;
+    min-height: 33rem;
+  }
+
+  .hero-overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(22, 15, 34, 0.55) 0%,
+      rgba(22, 15, 34, 0.84) 100%
+    );
+  }
+
+  .hero-content-layer {
+    padding-block: 3rem 3.5rem;
+  }
+
+  .floating-whatsapp {
+    right: 0.9rem;
+    bottom: 0.9rem;
+    padding: 0.7rem 1rem;
+  }
+}

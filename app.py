@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fasthtml.common import FastHTML, Link, serve
 
-from faststrap import add_bootstrap, mount_assets
+from faststrap import add_bootstrap, add_gsap, mount_assets
 
 try:
     from .routes import setup_site_routes
@@ -24,8 +24,11 @@ add_bootstrap(
     theme=SJ_INTERIORS_THEME,
     mode="light",
     use_cdn=bool(os.getenv("VERCEL")),
-    font_family='"Trebuchet MS", "Segoe UI", "Aptos", sans-serif',
+    font_family="Plus Jakarta Sans",
+    font_weights=[400, 500, 600, 700],
 )
+
+add_gsap(app, plugins=("ScrollTrigger",))
 
 setup_sj_interiors_defaults()
 
@@ -40,11 +43,14 @@ except Exception as e:
     print(f"Error mounting local assets: {e}")
 
 app.hdrs = app.hdrs + [
-    Link(rel="stylesheet", href="/assets/custom.css?v=20261205-hero-media-restored"),
+    Link(
+        rel="stylesheet",
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap",
+    ),
+    Link(rel="stylesheet", href="/assets/css/app.css?v=20261219-editorial"),
 ]
 
 setup_site_routes(app)
-
 
 
 if __name__ == "__main__":

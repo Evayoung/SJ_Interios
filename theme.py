@@ -3,23 +3,24 @@
 from faststrap import create_theme, set_component_defaults
 
 BRAND_COLORS = {
-    "primary": "#6E45C9",
-    "secondary": "#D8BC73",
-    "accent": "#ECE7F5",
+    "primary": "#5B3A9E",
+    "secondary": "#C5A467",
+    "accent": "#F3EFE8",
     "white": "#FFFFFF",
-    "text": "#2A1D45",
-    "muted": "#6C627F",
-    "deep": "#1D1234", 
-} 
+    "text": "#1E162B",
+    "muted": "#5F566D",
+    "deep": "#1E162B",
+    "whatsapp": "#1F6F50",
+}
 
 SJ_INTERIORS_THEME = create_theme(
     primary=BRAND_COLORS["primary"],
     secondary=BRAND_COLORS["secondary"],
-    success="#8A6FE0",
-    info="#B9AED4",
-    warning=BRAND_COLORS["secondary"],
-    danger="#C8607D",
-    light="#F7F4FB",
+    success=BRAND_COLORS["whatsapp"],
+    info="#5A526B",
+    warning="#B8862D",
+    danger="#B4435C",
+    light="#FAF8F5",
     dark=BRAND_COLORS["deep"],
 )
 

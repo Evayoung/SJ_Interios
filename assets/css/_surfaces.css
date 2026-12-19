@@ -1,0 +1,213 @@
+/* SJ Interiors — Surfaces, Cards, Modals & Drawers */
+
+.sj-card {
+  background-color: var(--sj-surface);
+  border: 1px solid var(--sj-border);
+  border-radius: var(--sj-radius-md);
+  overflow: hidden;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.sj-card:hover {
+  border-color: var(--sj-border-strong);
+  box-shadow: var(--sj-shadow-hover);
+}
+
+.sj-media-frame {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--sj-surface-soft);
+  aspect-ratio: 4 / 3;
+}
+
+.sj-media-frame-portrait {
+  aspect-ratio: 4 / 5;
+}
+
+.sj-media-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sj-card:hover .sj-media-frame img {
+  transform: scale(1.035);
+}
+
+.sj-quickview-trigger {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  background-color: rgba(255, 255, 255, 0.94);
+  color: var(--sj-ink);
+  border: 1px solid var(--sj-border);
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.38rem 0.85rem;
+  min-height: 34px;
+  box-shadow: 0 4px 14px rgba(30, 22, 43, 0.12);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.sj-quickview-trigger:hover {
+  background-color: var(--sj-ink);
+  color: #FFFFFF;
+  border-color: var(--sj-ink);
+}
+
+.sj-card-highlight {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 2;
+  background-color: rgba(30, 22, 43, 0.82);
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+}
+
+.sj-editorial-panel {
+  background-color: var(--sj-surface);
+  border: 1px solid var(--sj-border);
+  border-radius: var(--sj-radius-md);
+}
+
+.sj-soft-panel {
+  background-color: var(--sj-surface-soft);
+  border: 1px solid var(--sj-border);
+  border-radius: var(--sj-radius-md);
+}
+
+.sj-image-frame {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--sj-radius-md);
+  border: 1px solid var(--sj-border);
+}
+
+/* Filter Pills & Shop Controls */
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--sj-ink);
+  background-color: var(--sj-surface);
+  border: 1px solid var(--sj-border);
+  transition: all 0.2s ease;
+}
+
+.filter-pill:hover {
+  border-color: var(--sj-primary);
+  color: var(--sj-primary);
+}
+
+.filter-pill.is-active {
+  background-color: var(--sj-primary);
+  border-color: var(--sj-primary);
+  color: #FFFFFF;
+}
+
+.shop-controls-form {
+  background-color: var(--sj-surface);
+  border: 1px solid var(--sj-border);
+  border-radius: var(--sj-radius-md);
+}
+
+/* Process Steps */
+.step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background-color: var(--sj-primary-soft);
+  color: var(--sj-primary);
+  border: 1px solid rgba(91, 58, 158, 0.2);
+  font-family: var(--sj-font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 0.9rem;
+}
+
+/* Lookbook */
+.lookbook-stack {
+  position: relative;
+}
+
+.lookbook-main {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--sj-radius-md);
+  border: 1px solid var(--sj-border);
+}
+
+.lookbook-float {
+  position: absolute;
+  bottom: -1.25rem;
+  right: 1.25rem;
+  width: min(44%, 15rem);
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: var(--sj-radius-md);
+  border: 4px solid var(--sj-surface);
+  box-shadow: var(--sj-shadow-overlay);
+}
+
+/* Service & Feedback Tabs */
+.sj-pill-tabs {
+  display: inline-flex;
+  gap: 0.4rem;
+  padding: 0.35rem;
+  background-color: var(--sj-surface-soft);
+  border: 1px solid var(--sj-border);
+  border-radius: 999px;
+}
+
+.sj-pill-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1.15rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--sj-ink-muted);
+  text-decoration: none;
+  border: 0;
+  background: transparent;
+  transition: all 0.2s ease;
+}
+
+.sj-pill-tab.active {
+  background-color: var(--sj-primary);
+  color: #FFFFFF;
+}
+
+.sj-pill-tab[data-kind="complaint"].active {
+  background-color: var(--sj-danger);
+  color: #FFFFFF;
+}
+
+@media (max-width: 767.98px) {
+  .lookbook-float {
+    position: static;
+    width: 100%;
+    margin-top: 1rem;
+  }
+}

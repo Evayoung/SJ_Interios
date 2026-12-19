@@ -7,7 +7,25 @@ from collections import defaultdict, deque
 
 from typing import Any
 
-from fasthtml.common import *
+from fasthtml.common import (
+    A,
+    Button as HtmlButton,
+    Div,
+    Form,
+    H2,
+    H3,
+    H4,
+    Img,
+    Input as HtmlInput,
+    Label as HtmlLabel,
+    Li,
+    Option,
+    P,
+    Select as HtmlSelect,
+    Span,
+    Textarea,
+    Ul,
+)
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -202,8 +220,8 @@ def shop_page(category: str = "all", sort: str = "featured", q: str = "") -> tup
 
     return (
         page_intro_banner(
-            copy.get("shop_eyebrow", ""),
-            copy.get("shop_intro_title", ""),
+            copy.get("shop_eyebrow", "") or "Curated Storefront",
+            copy.get("shop_intro_title", "") or category_name,
             copy.get("shop_intro_copy", ""),
         ),
         Div(
@@ -220,28 +238,23 @@ def shop_page(category: str = "all", sort: str = "featured", q: str = "") -> tup
                         span=12,
                     ),
                     Col(
-                        Card(
-                            Badge(copy.get("shop_quote_badge", ""), variant="warning", cls="mb-2"),
-                            H3(copy.get("shop_quote_title", ""), cls="value-title"),
-                            P(
-                                copy.get("shop_quote_copy", ""),
-                                cls="value-copy",
-                            ),
-                            cls="value-card border-0 h-100",
-                            body_cls="p-4",
+                        Div(
+                            Badge(copy.get("shop_quote_badge", "") or "Quote Bag", variant="secondary", cls="mb-2"),
+                            H3(copy.get("shop_quote_title", "") or "Multi-item WhatsApp Orders", cls="h5 fw-semibold mb-1"),
+                            P(copy.get("shop_quote_copy", ""), cls="small text-body-secondary mb-0"),
+                            cls="sj-soft-panel p-4 h-100",
                         ),
                         lg=5,
                         span=12,
-                        cls="mt-4 mt-lg-0",
                     ),
-                    cls="align-items-center g-4", cols=1, cols_md=2,
+                    cls="align-items-center g-4 mb-4",
                 ),
-                Div(shop_search_and_sort_bar(active_category=active_category, active_sort=sort, query=q, categories=categories), cls="mt-4") if category_result.ok else Div(),
-                Div(product_grid(filtered_products, categories=categories, unavailable=not product_result.ok), id="product-results-container", cls="mt-4"),
+                shop_search_and_sort_bar(active_category=active_category, active_sort=sort, query=q, categories=categories) if category_result.ok else Div(),
+                Div(product_grid(filtered_products, categories=categories, unavailable=not product_result.ok), id="product-results-container"),
             ),
-            cls="content-section",
+            cls="sj-section",
         ),
-        testimonials_section(brand=brand),
+        testimonials_section(testimonials=get_testimonials(), brand=brand),
         wholesale_cta_section(brand=brand),
     )
 
@@ -258,16 +271,16 @@ def about_page() -> tuple[Any, ...]:
     support_copy = brand.get("about_support") or ""
     about_subtitle = brand.get("about_subtitle") or ""
     value_points = brand.get("value_points") or []
+    about_img = brand.get("about_image_url") or "/assets/media/cat-curtains.jpg"
     story_cards = [
-        Card(
-            H3(title, cls="value-title"),
-            P(copy, cls="value-copy"),
-            cls="value-card border-0 h-100",
-            body_cls="p-4",
+        Div(
+            H3(title, cls="h5 fw-semibold text-body mb-2"),
+            P(item_copy, cls="small text-body-secondary mb-0"),
+            cls="sj-editorial-panel p-4 h-100",
         )
         for item in value_points
-        for title, copy in [(item.get("title", ""), item.get("copy", "")) if isinstance(item, dict) else item]
-        if title and copy
+        for title, item_copy in [(item.get("title", ""), item.get("copy", "")) if isinstance(item, dict) else item]
+        if title and item_copy
     ]
     return (
         page_intro_banner(
@@ -279,70 +292,35 @@ def about_page() -> tuple[Any, ...]:
             Container(
                 Row(
                     Col(
-                        Card(
-                            Badge("Our story", variant="light", cls="mb-3"),
-                            H2(brand.get("business_subtitle") or "", cls="section-title text-start") if brand.get("business_subtitle") else Div(),
-                            P(story_copy, cls="section-copy text-start mx-0") if story_copy else Div(),
-                            P(support_copy, cls="section-copy text-start mx-0") if support_copy else Div(),
-                            cls="story-card border-0",
-                            body_cls="p-4 p-lg-5",
+                        Div(
+                            Span("Our Story", cls="sj-eyebrow mb-3"),
+                            H2(brand.get("business_subtitle") or "", cls="sj-section-title mb-3") if brand.get("business_subtitle") else Div(),
+                            P(story_copy, cls="sj-section-copy mb-3") if story_copy else Div(),
+                            P(support_copy, cls="sj-section-copy mb-0") if support_copy else Div(),
+                            cls="sj-editorial-panel p-4 p-lg-5 h-100",
                         ),
                         lg=7,
                         span=12,
                     ),
                     Col(
-                        Img(src=brand["about_image_url"], alt=brand.get("about_image_alt") or "", cls="about-image", loading="lazy") if brand.get("about_image_url") else Div(),
+                        Img(src=about_img, alt=brand.get("about_image_alt") or "SJ Interiors curated drapery and bedding", cls="sj-image-frame", loading="lazy"),
                         lg=5,
                         span=12,
-                        cls="mt-4 mt-lg-0",
                     ),
-                    cls="align-items-center g-4", cols=1, cols_md=2,
+                    cls="align-items-center g-4",
                 ),
                 Row(
-                    *[Col(card, lg=4, span=12, cls="mb-4") for card in story_cards],
-                    cls="g-4 mt-4", cols=1, cols_lg=3
-                ),
+                    *[Col(card, lg=4, span=12) for card in story_cards],
+                    cls="g-4 mt-4",
+                    cols=1,
+                    cols_lg=3,
+                ) if story_cards else Div(),
             ),
-            cls="content-section",
+            cls="sj-section",
         ),
-        before_after_section(),
-        testimonials_section(),
-        Div(
-            Container(
-                Row(
-                    Col(
-                        section_intro(
-                            "",
-                            copy.get("about_benefits_title", ""),
-                            copy.get("about_benefits_copy", ""),
-                            align="start",
-                        ),
-                        lg=5,
-                        span=12,
-                    ),
-                    Col(
-                        Card(
-                            *[
-                                Div(
-                                    Icon("check2-circle", cls="me-2"),
-                                    Span(item),
-                                    cls="cta-list-item",
-                                )
-                                for item in (brand.get("wholesale_benefits") or [])
-                            ],
-                            cls="value-card border-0 h-100",
-                            body_cls="p-4 p-lg-5",
-                        ) if brand.get("wholesale_benefits") else Div(),
-                        lg=7,
-                        span=12,
-                        cls="mt-4 mt-lg-0",
-                    ),
-                    cls="align-items-center g-4", cols=1, cols_md=2,
-                ),
-            ),
-            cls="content-section content-section-soft",
-        ) if brand.get("wholesale_benefits") else Div(),
-        wholesale_cta_section(),
+        before_after_section(transformations=get_transformations(), brand=brand),
+        testimonials_section(testimonials=get_testimonials(), brand=brand),
+        wholesale_cta_section(brand=brand),
     )
 
 
@@ -356,26 +334,25 @@ def contact_page() -> tuple[Any, ...]:
     phones = brand.get("phone_numbers") or []
     if isinstance(phones, str):
         phones = [item.strip() for item in phones.split(",") if item.strip()]
+    contact_img = brand.get("contact_image_url") or "/assets/media/cat-decor.jpg"
     social_cards = [
-        Card(
+        Div(
             Div(
-                Icon(item["icon"], cls="contact-icon"),
+                Icon(item["icon"], cls="text-primary fs-4"),
                 Div(
-                    H3(item["label"], cls="value-title mb-1"),
-                    P(item["handle"], cls="value-copy mb-0"),
+                    H3(item["label"], cls="h6 fw-semibold mb-0 text-body"),
+                    P(item["handle"], cls="small text-body-secondary mb-0"),
                 ),
-                cls="d-flex align-items-center gap-3",
+                cls="d-flex align-items-center gap-3 mb-3",
             ),
-            footer=Button(
+            A(
                 "Open Profile",
                 href=item["href"],
                 target="_blank",
                 rel="noreferrer",
-                variant="light",
-                cls="contact-link-btn",
+                cls="btn btn-sm btn-sj-outline",
             ),
-            cls="value-card border-0 h-100",
-            body_cls="p-4",
+            cls="sj-editorial-panel p-4 h-100",
         )
         for item in socials
     ]
@@ -389,91 +366,77 @@ def contact_page() -> tuple[Any, ...]:
             Container(
                 Row(
                     Col(
-                        Card(
-                            Badge("WhatsApp first", variant="warning", cls="mb-3"),
+                        Div(
+                            Span("WhatsApp First", cls="sj-eyebrow mb-3"),
+                            H2("Direct ordering & styling advice", cls="sj-section-title h3 mb-3"),
+                            P("Reach our team directly on WhatsApp for fabric recommendations, measurements, or instant pricing.", cls="text-body-secondary mb-4"),
                             Div(
-                                Button(
+                                A(
+                                    Icon("whatsapp", cls="me-2"),
                                     "Chat on WhatsApp",
-                                    href=whatsapp_url(
-                                    f"Hello {brand.get('business_name') or 'the store'}, I would like to make an inquiry."
-                                    ),
+                                    href=whatsapp_url(f"Hello {brand.get('business_name') or 'SJ Interiors'}, I would like to make an inquiry."),
                                     target="_blank",
                                     rel="noreferrer",
-                                    cls="px-4",
+                                    cls="btn btn-sj-whatsapp px-4",
                                 ),
-                                Button("Browse Shop", href="/shop", variant="light", cls="cta-light-btn"),
-                                cls="d-flex flex-column flex-sm-row gap-3 mt-4",
+                                Button("Browse Shop", href="/shop", variant="light", cls="btn-sj-outline px-4"),
+                                cls="d-flex flex-column flex-sm-row gap-3",
                             ),
-                            cls="story-card border-0 h-100",
-                            body_cls="p-4 p-lg-5",
+                            cls="sj-editorial-panel p-4 p-lg-5 h-100",
                         ),
                         lg=7,
                         span=12,
                     ),
                     Col(
-                        Card(
-                            Badge("Phone", variant="light", cls="mb-3") if phones else Div(),
-                            *[P(number, cls="value-title" if index == 0 else "value-copy mb-2") for index, number in enumerate(phones)],
-                            P(brand.get("address") or "", cls="value-copy") if brand.get("address") else Div(),
-                            P(brand.get("location_short") or "", cls="value-copy mb-0") if brand.get("location_short") else Div(),
-                            cls="value-card border-0 h-100",
-                            body_cls="p-4 p-lg-5",
+                        Div(
+                            Span("Showroom & Phone", cls="sj-eyebrow mb-3"),
+                            *[P(number, cls="h5 fw-bold text-body mb-1" if index == 0 else "text-body-secondary mb-2") for index, number in enumerate(phones)],
+                            P(brand.get("address") or "", cls="small text-body-secondary mt-3 mb-1") if brand.get("address") else Div(),
+                            P(brand.get("location_short") or "", cls="small text-body-secondary mb-0") if brand.get("location_short") else Div(),
+                            cls="sj-soft-panel p-4 p-lg-5 h-100",
                         ),
                         lg=5,
                         span=12,
-                        cls="mt-4 mt-lg-0",
                     ),
-                    cls="align-items-stretch g-4", cols=1, cols_md=2,
+                    cls="align-items-stretch g-4",
                 ),
-                Row(*[Col(card, lg=4, span=12, cls="mb-4") for card in social_cards], cls="g-4 mt-4") if social_cards else Div(),
+                Row(*[Col(card, lg=6, span=12) for card in social_cards], cls="g-4 mt-2") if social_cards else Div(),
                 Row(
                     Col(
-                        Card(
-                            Badge("Customer support", variant="light", cls="mb-3"),
-                            H3(brand.get("contact_support_title") or "", cls="value-title") if brand.get("contact_support_title") else Div(),
-                            Div(
-                                *[Div(Icon("check2-circle", cls="me-2"), Span(item), cls="cta-list-item") for item in (brand.get("contact_support_items") or [])],
-                                cls="cta-list",
-                            ),
-                            cls="value-card border-0 h-100",
-                            body_cls="p-4 p-lg-5",
-                        ),
-                        lg=6,
-                        span=12,
-                    ),
-                    Col(
-                        Img(src=brand["contact_image_url"], alt=brand.get("contact_image_alt") or "", cls="contact-image", loading="lazy") if brand.get("contact_image_url") else Div(),
-                        lg=6,
-                        span=12,
-                        cls="mt-4 mt-lg-0",
-                    ),
-                    cls="align-items-center g-4 mt-2", cols=1, cols_md=2,
-                ),
-                # Contact form section
-                Row(
-                    Col(
-                        Card(
-                            Badge(brand.get("contact_form_eyebrow") or "", variant="light", cls="mb-3") if brand.get("contact_form_eyebrow") else Div(),
-                            H3(brand.get("contact_form_title") or "", cls="value-title") if brand.get("contact_form_title") else Div(),
-                            P(brand.get("contact_form_copy") or "", cls="value-copy mb-3") if brand.get("contact_form_copy") else Div(),
+                        Div(
+                            Span(brand.get("contact_form_eyebrow") or "Send an Inquiry", cls="sj-eyebrow mb-2"),
+                            H3(brand.get("contact_form_title") or "Write to our team", cls="h4 fw-semibold mb-2"),
+                            P(brand.get("contact_form_copy") or "", cls="small text-body-secondary mb-4") if brand.get("contact_form_copy") else Div(),
                             contact_form(),
-                            cls="value-card border-0 h-100",
-                            body_cls="p-4 p-lg-5",
+                            cls="sj-editorial-panel p-4 p-lg-5 h-100",
                         ),
-                        lg=6,
+                        lg=7,
                         span=12,
-                        cls="mt-4",
                     ),
                     Col(
-                        empty_state("", "") if False else Div(),  # Placeholder
-                        lg=6,
+                        Div(
+                            Img(src=contact_img, alt=brand.get("contact_image_alt") or "SJ Interiors decor and showroom display", cls="sj-image-frame mb-4", loading="lazy"),
+                            Div(
+                                Span("Customer Support", cls="sj-eyebrow mb-2"),
+                                H3(brand.get("contact_support_title") or "How we can help", cls="h5 fw-semibold mb-3"),
+                                *[
+                                    Div(
+                                        Icon("check2-circle", cls="me-2 text-primary flex-shrink-0"),
+                                        Span(item, cls="small text-body-secondary"),
+                                        cls="d-flex align-items-start gap-2 mb-2",
+                                    )
+                                    for item in (brand.get("contact_support_items") or [])
+                                ],
+                                cls="sj-soft-panel p-4",
+                            ),
+                        ),
+                        lg=5,
                         span=12,
-                        cls="mt-4",
                     ),
-                    cls="align-items-start g-4 mt-2", cols=1, cols_md=2,
+                    cls="align-items-start g-4 mt-2",
                 ),
             ),
-            cls="content-section",
+            cls="sj-section",
         ),
     )
 
@@ -502,15 +465,15 @@ def services_page() -> tuple[Any, ...]:
                     action_href="/shop",
                 ),
             ),
-            cls="content-section",
+            cls="sj-section",
         ),
         Div(
             Container(
                 Row(
                     Col(
                         section_intro(
-                            copy.get("services_contact_eyebrow", ""),
-                            copy.get("services_contact_title", ""),
+                            copy.get("services_contact_eyebrow", "") or "Project Planner",
+                            copy.get("services_contact_title", "") or "Tell us about your space",
                             copy.get("services_contact_copy", ""),
                             align="start",
                         ),
@@ -518,19 +481,17 @@ def services_page() -> tuple[Any, ...]:
                         span=12,
                     ),
                     Col(
-                        Card(
+                        Div(
                             service_inquiry_form(),
-                            cls="value-card border-0 h-100",
-                            body_cls="p-4 p-lg-5",
+                            cls="sj-editorial-panel p-4 p-lg-5 h-100",
                         ),
                         lg=7,
                         span=12,
-                        cls="mt-4 mt-lg-0",
                     ),
-                    cls="align-items-start g-4", cols=1, cols_md=2,
+                    cls="align-items-start g-4",
                 ),
             ),
-            cls="content-section content-section-soft",
+            cls="sj-section sj-section-soft",
         ),
         wholesale_cta_section(brand=brand),
     )
@@ -548,40 +509,38 @@ def order_lookup_page() -> tuple[Any, ...]:
             Container(
                 Row(
                     Col(
-                        Card(
-                            Badge("Order lookup", variant="light", cls="mb-3"),
-                            H3("Enter your order number", cls="value-title"),
-                            P("Your order number starts with SJ- followed by the year and a unique code, e.g. SJ-2026-12345678.", cls="value-copy mb-3"),
+                        Div(
+                            Span("Order Lookup", cls="sj-eyebrow mb-2"),
+                            H3("Enter your order number", cls="h4 fw-semibold mb-2"),
+                            P("Your order number starts with SJ- followed by the year and a unique code, e.g. SJ-2026-12345678.", cls="small text-body-secondary mb-3"),
                             order_lookup_form(),
-                            cls="value-card border-0 h-100",
-                            body_cls="p-4 p-lg-5",
+                            cls="sj-editorial-panel p-4 p-lg-5 h-100",
                         ),
                         lg=6,
                         span=12,
                     ),
                     Col(
-                        Card(
-                            Badge("Need help?", variant="warning", cls="mb-3"),
-                            H3("Can't find your order?", cls="value-title"),
-                            P("If you don't have your order number, reach out to us directly on WhatsApp with your name and phone number.", cls="value-copy"),
-                            Button(
+                        Div(
+                            Span("Need Help?", cls="sj-eyebrow mb-2"),
+                            H3("Can't find your order?", cls="h4 fw-semibold mb-2"),
+                            P("If you don't have your order number, reach out to us directly on WhatsApp with your name and phone number.", cls="small text-body-secondary mb-4"),
+                            A(
+                                Icon("whatsapp", cls="me-2"),
                                 "Chat on WhatsApp",
                                 href=whatsapp_url("Hello SJ Interiors, I need help tracking my order."),
                                 target="_blank",
                                 rel="noreferrer",
-                                cls="mt-3 px-4",
+                                cls="btn btn-sj-whatsapp px-4",
                             ),
-                            cls="value-card border-0 h-100",
-                            body_cls="p-4 p-lg-5",
+                            cls="sj-soft-panel p-4 p-lg-5 h-100",
                         ),
                         lg=6,
                         span=12,
-                        cls="mt-4 mt-lg-0",
                     ),
-                    cls="align-items-start g-4", cols=1, cols_md=2,
+                    cls="align-items-start g-4",
                 ),
             ),
-            cls="content-section",
+            cls="sj-section",
         ),
     )
 
@@ -823,289 +782,228 @@ def setup_site_routes(app: Any) -> None:
 
     @app.get("/feedback")
     def feedback_portal(req: Request) -> Any:
-        """Public feedback & service complaints submission portal."""
-        return (
-            Title("Client Feedback & Support | SJ Interiors"),
+        """Public feedback & service complaints submission portal inside page_shell."""
+        return page_shell(
+            "Client Feedback & Support",
+            "/feedback",
             page_intro_banner(
                 "Client Feedback & Support",
-                "Your Feedback Shapes Our Craft.",
-                "Share your honest styling review or request immediate assistance with your drapery, bedding, or styling project.",
+                "Your feedback shapes our craft.",
+                "Share your honest styling review or request assistance with your drapery, bedding, or styling project.",
             ),
-            Style("""
-                .feedback-tab-card {
-                    background: #ffffff;
-                    border: 1px solid rgba(110, 69, 201, 0.1);
-                    border-radius: 1.25rem;
-                }
-                .feedback-nav-wrap {
-                    display: flex;
-                    gap: 0.5rem;
-                    padding: 0.4rem;
-                    background: #f8fafc;
-                    border-radius: 9999px;
-                    border: 1px solid #e2e8f0;
-                    overflow-x: auto;
-                    overflow-y: hidden;
-                    scrollbar-width: none;
-                    -ms-overflow-style: none;
-                }
-                .feedback-nav-wrap::-webkit-scrollbar {
-                    display: none;
-                }
-                .feedback-nav-tab {
-                    flex: 0 0 auto;
-                    white-space: nowrap;
-                    text-align: center;
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 0.4rem;
-                    padding: 0.55rem 1.1rem;
-                    font-size: 0.88rem;
-                    font-weight: 600;
-                    border-radius: 9999px;
-                    color: #4b5563;
-                    background: transparent;
-                    border: none;
-                    text-decoration: none;
-                    transition: all 0.2s ease-in-out;
-                    cursor: pointer;
-                }
-                .feedback-nav-tab:hover {
-                    color: #6E45C9;
-                    background: rgba(110, 69, 201, 0.08);
-                }
-                .feedback-nav-tab.active[href="#tab-review"] {
-                    background: #6E45C9 !important;
-                    color: #ffffff !important;
-                    box-shadow: 0 4px 14px rgba(110, 69, 201, 0.3) !important;
-                }
-                .feedback-nav-tab.active[href="#tab-complaint"] {
-                    background: #c8607d !important;
-                    color: #ffffff !important;
-                    box-shadow: 0 4px 14px rgba(200, 96, 125, 0.3) !important;
-                }
-                .btn-brand-primary {
-                    background-color: #6E45C9;
-                    border-color: #6E45C9;
-                    color: #ffffff;
-                    transition: all 0.2s ease-in-out;
-                }
-                .btn-brand-primary:hover {
-                    background-color: #5b35ad;
-                    border-color: #5b35ad;
-                    color: #ffffff;
-                    transform: translateY(-1px);
-                    box-shadow: 0 6px 16px rgba(110, 69, 201, 0.25);
-                }
-                .btn-brand-berry {
-                    background-color: #c8607d;
-                    border-color: #c8607d;
-                    color: #ffffff;
-                    transition: all 0.2s ease-in-out;
-                }
-                .btn-brand-berry:hover {
-                    background-color: #b54f6c;
-                    border-color: #b54f6c;
-                    color: #ffffff;
-                    transform: translateY(-1px);
-                    box-shadow: 0 6px 16px rgba(200, 96, 125, 0.25);
-                }
-            """),
-            Script("""
-                (function() {
-                    function initFeedbackTabs() {
-                        var nav = document.getElementById('feedback-tab-nav');
-                        if (!nav) return;
-                        var tabs = nav.querySelectorAll('a.feedback-nav-tab');
-                        tabs.forEach(function(tab) {
-                            tab.addEventListener('click', function(e) {
-                                e.preventDefault();
-                                var target = this.getAttribute('href');
-                                // Deactivate all tabs
-                                tabs.forEach(function(t) {
-                                    t.classList.remove('active');
-                                    t.setAttribute('aria-selected', 'false');
-                                });
-                                // Activate clicked tab
-                                this.classList.add('active');
-                                this.setAttribute('aria-selected', 'true');
-                                // Hide all panes
-                                var panes = document.querySelectorAll('.tab-content .tab-pane');
-                                panes.forEach(function(pane) {
-                                    pane.classList.remove('show', 'active');
-                                });
-                                // Show target pane
-                                var targetPane = document.querySelector(target);
-                                if (targetPane) {
-                                    targetPane.classList.add('show', 'active');
-                                }
-                            });
-                        });
-                    }
-                    if (document.readyState === 'loading') {
-                        document.addEventListener('DOMContentLoaded', initFeedbackTabs);
-                    } else {
-                        initFeedbackTabs();
-                    }
-                })();
-            """),
-            Container(
-                Row(
-                    Col(
-                        Card(
+            Div(
+                Container(
+                    Row(
+                        Col(
                             Div(
                                 Ul(
-                                    Li(A(Icon("star-fill", cls="me-2 text-warning"), "Write a Review", href="#tab-review", cls="feedback-nav-tab active", role="tab", aria_selected="true"), cls="nav-item"),
-                                    Li(A(Icon("exclamation-circle-fill", cls="me-2 text-danger"), "Report a Complaint", href="#tab-complaint", cls="feedback-nav-tab", role="tab", aria_selected="false"), cls="nav-item"),
-                                    cls="feedback-nav-wrap mb-4 list-unstyled",
+                                    Li(
+                                        HtmlButton(
+                                            Icon("star-fill", cls="me-2"),
+                                            "Write a Review",
+                                            type="button",
+                                            cls="sj-pill-tab active",
+                                            data_bs_toggle="pill",
+                                            data_bs_target="#tab-review",
+                                            role="tab",
+                                            aria_selected="true",
+                                        ),
+                                        cls="nav-item",
+                                    ),
+                                    Li(
+                                        HtmlButton(
+                                            Icon("exclamation-circle-fill", cls="me-2"),
+                                            "Report a Complaint",
+                                            type="button",
+                                            cls="sj-pill-tab",
+                                            data_kind="complaint",
+                                            data_bs_toggle="pill",
+                                            data_bs_target="#tab-complaint",
+                                            role="tab",
+                                            aria_selected="false",
+                                        ),
+                                        cls="nav-item",
+                                    ),
+                                    cls="nav sj-pill-tabs mb-4",
                                     id="feedback-tab-nav",
+                                    role="tablist",
                                 ),
                                 Div(id="feedback-result"),
                                 Div(
-                                    # Tab 1: Review Form
                                     Div(
                                         Form(
-                                            Input(type="hidden", name="kind", value="review"),
+                                            HtmlInput(type="hidden", name="kind", value="review"),
                                             Row(
                                                 Col(
-                                                    Label("Your Full Name *", cls="form-label small fw-bold text-dark"),
-                                                    Input(type="text", name="customer_name", placeholder="e.g. Mrs. Folashade Adeyemi", required=True, cls="form-control mb-3"),
-                                                    span=12, md=6,
+                                                    HtmlLabel("Your Full Name *", fr="rev-name", cls="form-label small fw-semibold"),
+                                                    HtmlInput(type="text", id="rev-name", name="customer_name", placeholder="e.g. Mrs. Folashade Adeyemi", required=True, cls="form-control mb-3"),
+                                                    span=12,
+                                                    md=6,
                                                 ),
                                                 Col(
-                                                    Label("WhatsApp / Phone Number *", cls="form-label small fw-bold text-dark"),
-                                                    Input(type="tel", name="customer_phone", placeholder="e.g. 08026022672", required=True, cls="form-control mb-3"),
-                                                    span=12, md=6,
+                                                    HtmlLabel("WhatsApp / Phone Number *", fr="rev-phone", cls="form-label small fw-semibold"),
+                                                    HtmlInput(type="tel", id="rev-phone", name="customer_phone", placeholder="e.g. 08026022672", required=True, cls="form-control mb-3"),
+                                                    span=12,
+                                                    md=6,
                                                 ),
                                             ),
                                             Row(
                                                 Col(
-                                                    Label("Location / Neighborhood", cls="form-label small fw-bold text-dark"),
-                                                    Input(type="text", name="location_tag", placeholder="e.g. GRA Ilorin, Kwara State", cls="form-control mb-3"),
-                                                    span=12, md=6,
+                                                    HtmlLabel("Location / Neighborhood", fr="rev-loc", cls="form-label small fw-semibold"),
+                                                    HtmlInput(type="text", id="rev-loc", name="location_tag", placeholder="e.g. GRA Ilorin, Kwara State", cls="form-control mb-3"),
+                                                    span=12,
+                                                    md=6,
                                                 ),
                                                 Col(
-                                                    Label("Project / Product Category", cls="form-label small fw-bold text-dark"),
-                                                    Select(
+                                                    HtmlLabel("Project / Product Category", fr="rev-cat", cls="form-label small fw-semibold"),
+                                                    HtmlSelect(
                                                         Option("Living Room Curtains & Drapery", value="Living Room Curtains"),
                                                         Option("Luxury Bedding & Duvet Sets", value="Luxury Bedding Sets"),
                                                         Option("Window Blinds (Day & Night / Roman)", value="Window Blinds"),
                                                         Option("Full House Interior Dressing", value="Full House Styling"),
                                                         Option("Hospitality / Hotel Bulk Order", value="Bulk Order"),
                                                         Option("Throw Pillows & Soft Furnishings", value="Throw Pillows & Decor"),
-                                                        name="project_category", cls="form-select mb-3",
+                                                        id="rev-cat",
+                                                        name="project_category",
+                                                        cls="form-select mb-3",
                                                     ),
-                                                    span=12, md=6,
+                                                    span=12,
+                                                    md=6,
                                                 ),
                                             ),
                                             Div(
-                                                Label("Your Rating *", cls="form-label small fw-bold text-dark"),
-                                                Select(
+                                                HtmlLabel("Your Rating *", fr="rev-rating", cls="form-label small fw-semibold"),
+                                                HtmlSelect(
                                                     Option("5 Stars — Outstanding (Highly Recommended)", value="5", selected=True),
                                                     Option("4 Stars — Very Good Experience", value="4"),
                                                     Option("3 Stars — Satisfactory Service", value="3"),
                                                     Option("2 Stars — Needs Improvement", value="2"),
                                                     Option("1 Star — Unsatisfactory", value="1"),
-                                                    name="rating", cls="form-select mb-3",
+                                                    id="rev-rating",
+                                                    name="rating",
+                                                    cls="form-select mb-3",
                                                 ),
                                             ),
                                             Div(
-                                                Label("Your Testimonial / Experience *", cls="form-label small fw-bold text-dark"),
+                                                HtmlLabel("Your Testimonial / Experience *", fr="rev-msg", cls="form-label small fw-semibold"),
                                                 Textarea(
-                                                    rows="4", name="message", required=True,
-                                                    placeholder="Tell us about the craftsmanship, fabric quality, and how the team styled your space...",
+                                                    id="rev-msg",
+                                                    rows="4",
+                                                    name="message",
+                                                    required=True,
+                                                    placeholder="Tell us about the craftsmanship, fabric quality, and how our team styled your space...",
                                                     cls="form-control mb-4",
                                                 ),
                                             ),
                                             Button(
-                                                Span(Icon("check-circle-fill", cls="me-2"), "Submit Review for Website"),
-                                                type="submit", cls="btn btn-brand-primary px-4 py-3 fw-bold w-100",
+                                                Icon("check-circle-fill", cls="me-2"),
+                                                "Submit Review for Website",
+                                                type="submit",
+                                                cls="btn-sj-primary w-100 py-2",
                                                 hx_post="/feedback/submit",
                                                 hx_include="closest form",
                                                 hx_target="#feedback-result",
                                                 hx_swap="innerHTML",
                                                 hx_disabled_elt="this",
                                             ),
-                                            action="/feedback/submit", method="post",
+                                            action="/feedback/submit",
+                                            method="post",
                                         ),
-                                        id="tab-review", cls="tab-pane fade show active",
+                                        id="tab-review",
+                                        cls="tab-pane fade show active",
                                     ),
-                                    # Tab 2: Complaint Form
                                     Div(
                                         Form(
-                                            Input(type="hidden", name="kind", value="complaint"),
+                                            HtmlInput(type="hidden", name="kind", value="complaint"),
                                             Row(
                                                 Col(
-                                                    Label("Your Full Name *", cls="form-label small fw-bold text-dark"),
-                                                    Input(type="text", name="customer_name", placeholder="e.g. Alhaji Ibrahim Sani", required=True, cls="form-control mb-3"),
-                                                    span=12, md=6,
+                                                    HtmlLabel("Your Full Name *", fr="cmp-name", cls="form-label small fw-semibold"),
+                                                    HtmlInput(type="text", id="cmp-name", name="customer_name", placeholder="e.g. Alhaji Ibrahim Sani", required=True, cls="form-control mb-3"),
+                                                    span=12,
+                                                    md=6,
                                                 ),
                                                 Col(
-                                                    Label("WhatsApp / Phone Number *", cls="form-label small fw-bold text-dark"),
-                                                    Input(type="tel", name="customer_phone", placeholder="e.g. 08182233445", required=True, cls="form-control mb-3"),
-                                                    span=12, md=6,
+                                                    HtmlLabel("WhatsApp / Phone Number *", fr="cmp-phone", cls="form-label small fw-semibold"),
+                                                    HtmlInput(type="tel", id="cmp-phone", name="customer_phone", placeholder="e.g. 08182233445", required=True, cls="form-control mb-3"),
+                                                    span=12,
+                                                    md=6,
                                                 ),
                                             ),
                                             Row(
                                                 Col(
-                                                    Label("Order or Receipt Reference No. (if available)", cls="form-label small fw-bold text-dark"),
-                                                    Input(type="text", name="order_ref", placeholder="e.g. REC-2026-0088 or INV-2026-0105", cls="form-control mb-3"),
-                                                    span=12, md=6,
+                                                    HtmlLabel("Order or Receipt Reference No. (if available)", fr="cmp-ref", cls="form-label small fw-semibold"),
+                                                    HtmlInput(type="text", id="cmp-ref", name="order_ref", placeholder="e.g. REC-2026-0088 or INV-2026-0105", cls="form-control mb-3"),
+                                                    span=12,
+                                                    md=6,
                                                 ),
                                                 Col(
-                                                    Label("Issue Category *", cls="form-label small fw-bold text-dark"),
-                                                    Select(
+                                                    HtmlLabel("Issue Category *", fr="cmp-type", cls="form-label small fw-semibold"),
+                                                    HtmlSelect(
                                                         Option("Measurement Adjustment Needed", value="Measurement Adjustment"),
                                                         Option("Delivery / Dispatch Inquiry", value="Delivery Inquiry"),
                                                         Option("Installation Assistance Required", value="Installation Assistance"),
                                                         Option("Fabric / Tailoring Quality Concern", value="Quality Concern"),
                                                         Option("General Service Support", value="General Support"),
-                                                        name="complaint_type", cls="form-select mb-3",
+                                                        id="cmp-type",
+                                                        name="complaint_type",
+                                                        cls="form-select mb-3",
                                                     ),
-                                                    span=12, md=6,
+                                                    span=12,
+                                                    md=6,
                                                 ),
                                             ),
                                             Div(
-                                                Label("Urgency Level", cls="form-label small fw-bold text-dark"),
-                                                Select(
+                                                HtmlLabel("Urgency Level", fr="cmp-urgency", cls="form-label small fw-semibold"),
+                                                HtmlSelect(
                                                     Option("Normal", value="normal", selected=True),
                                                     Option("Urgent", value="urgent"),
                                                     Option("Priority", value="priority"),
-                                                    name="urgency", cls="form-select mb-3",
+                                                    id="cmp-urgency",
+                                                    name="urgency",
+                                                    cls="form-select mb-3",
                                                 ),
                                             ),
                                             Div(
-                                                Label("Detailed Description of the Issue *", cls="form-label small fw-bold text-dark"),
+                                                HtmlLabel("Detailed Description of the Issue *", fr="cmp-msg", cls="form-label small fw-semibold"),
                                                 Textarea(
-                                                    rows="4", name="message", required=True,
-                                                    placeholder="Please provide full details so Sister Mercy and Christianah can review and assign immediate support...",
+                                                    id="cmp-msg",
+                                                    rows="4",
+                                                    name="message",
+                                                    required=True,
+                                                    placeholder="Please provide full details so our client care team can review and assign immediate support...",
                                                     cls="form-control mb-4",
                                                 ),
                                             ),
                                             Button(
-                                                Span(Icon("send", cls="me-2"), "Submit Support Ticket"),
-                                                type="submit", cls="btn btn-brand-berry px-4 py-3 fw-bold w-100",
+                                                Icon("send", cls="me-2"),
+                                                "Submit Support Ticket",
+                                                type="submit",
+                                                variant="danger",
+                                                cls="w-100 py-2 fw-semibold",
                                                 hx_post="/feedback/submit",
                                                 hx_include="closest form",
                                                 hx_target="#feedback-result",
                                                 hx_swap="innerHTML",
                                                 hx_disabled_elt="this",
                                             ),
-                                            action="/feedback/submit", method="post",
+                                            action="/feedback/submit",
+                                            method="post",
                                         ),
-                                        id="tab-complaint", cls="tab-pane fade",
+                                        id="tab-complaint",
+                                        cls="tab-pane fade",
                                     ),
                                     cls="tab-content",
                                 ),
-                                cls="p-4 p-md-5",
+                                cls="sj-editorial-panel p-4 p-md-5",
                             ),
-                            cls="feedback-tab-card shadow-sm mb-5",
+                            span=12,
+                            lg=10,
+                            cls="mx-auto",
                         ),
-                        span=12, lg=10, cls="mx-auto",
+                        cls="justify-content-center",
                     ),
-                    cls="justify-content-center",
                 ),
+                cls="sj-section",
             ),
         )
 

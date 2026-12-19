@@ -1,0 +1,40 @@
+/* SJ Interiors — Atelier Linen & Brass Brand Tokens */
+
+:root {
+  --sj-bg: #FAF8F5;
+  --sj-surface: #FFFFFF;
+  --sj-surface-soft: #F3EFE8;
+  --sj-ink: #1E162B;
+  --sj-ink-muted: #5F566D;
+  --sj-primary: #5B3A9E;
+  --sj-primary-hover: #4A2E84;
+  --sj-primary-soft: rgba(91, 58, 158, 0.08);
+  --sj-brass: #C5A467;
+  --sj-brass-soft: rgba(197, 164, 103, 0.16);
+  --sj-whatsapp: #1F6F50;
+  --sj-whatsapp-hover: #185A40;
+  --sj-danger: #B4435C;
+  --sj-border: #E6DFD5;
+  --sj-border-strong: #D3C8B8;
+
+  --sj-radius-sm: 0.375rem;
+  --sj-radius-md: 0.625rem;
+  --sj-radius-lg: 0.875rem;
+  --sj-shadow-hover: 0 14px 34px rgba(30, 22, 43, 0.08);
+  --sj-shadow-overlay: 0 24px 60px rgba(30, 22, 43, 0.16);
+
+  --sj-font-display: "Cormorant Garamond", Georgia, serif;
+  --sj-font-sans: "Plus Jakarta Sans", "Segoe UI", -apple-system, sans-serif;
+
+  /* Align Bootstrap & Faststrap tokens */
+  --bs-body-bg: var(--sj-bg);
+  --bs-body-color: var(--sj-ink);
+  --bs-secondary-color: var(--sj-ink-muted);
+  --bs-border-color: var(--sj-border);
+  --bs-primary: var(--sj-primary);
+  --bs-secondary: var(--sj-brass);
+  --bs-success: var(--sj-whatsapp);
+  --bs-danger: var(--sj-danger);
+  --fs-radius: var(--sj-radius-sm);
+  --fs-radius-lg: var(--sj-radius-md);
+}

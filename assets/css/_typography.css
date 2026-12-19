@@ -1,0 +1,91 @@
+/* SJ Interiors — Editorial Typography */
+
+body {
+  font-family: var(--sj-font-sans);
+  background-color: var(--sj-bg);
+  color: var(--sj-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.sj-display,
+.sj-hero-title,
+.sj-section-title,
+.sj-interior-title,
+.sj-cta-title {
+  font-family: var(--sj-font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+.sj-hero-title {
+  font-size: clamp(2.65rem, 5.5vw, 4.75rem);
+  color: #FFFFFF;
+}
+
+.sj-section-title {
+  font-size: clamp(1.9rem, 3.4vw, 2.9rem);
+  color: var(--sj-ink);
+}
+
+.sj-interior-title {
+  font-size: clamp(2.1rem, 4vw, 3.35rem);
+  color: var(--sj-ink);
+  max-width: 44rem;
+}
+
+.sj-cta-title {
+  font-size: clamp(1.9rem, 3.2vw, 2.75rem);
+  color: #FFFFFF;
+}
+
+.sj-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sj-primary);
+}
+
+.sj-eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 1.5rem;
+  height: 1px;
+  background-color: var(--sj-brass);
+}
+
+.sj-eyebrow-light {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.sj-eyebrow-light::before {
+  background-color: var(--sj-brass);
+}
+
+.sj-section-copy,
+.sj-interior-copy {
+  font-size: clamp(0.98rem, 1.3vw, 1.08rem);
+  line-height: 1.7;
+  color: var(--sj-ink-muted);
+  max-width: 58ch;
+}
+
+.sj-price {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--sj-ink);
+  letter-spacing: -0.01em;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
